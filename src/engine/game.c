@@ -509,7 +509,7 @@ static void sects_draw(void)
     V3 c;
     /* 背後の区画は描かない。道中は面ごとの数(ふつう 8 区画 = 64 単位先まで。11 区画だと地形が道中の 1 フレームの大半を使った)、
      * ボス戦は 5 区画(8.1) */
-    for (k = boss_on ? 4 : (i8)MOD->ahead; k >= 0; k--) {
+    for (k = (boss_on || man_len) ? 4 : (i8)MOD->ahead; k >= 0; k--) {   /* 機動の 1.2 秒もボス戦と同じく近くだけ(ロールで 2 面が 15fps に落ちた) */
         i16 si = (i16)base + k;
         const Sect *s;
         if (si < 0) continue;
@@ -523,7 +523,7 @@ static void sects_draw(void)
             pt_cam(s->x - ox, s->y, s->z - oz, &c);
         }
         mat_yaw(s->yaw, 0);
-        g_lod_min = boss_on ? k > 1 : k > 3;
+        g_lod_min = (boss_on || man_len) ? k > 1 : k > 3;
         mesh_draw(s->mesh, &c, g_mm, 0, 0xFF);
         aim_poll();
     }
@@ -551,7 +551,8 @@ static void objs_draw(void)
         mesh = MOD->meshes[o->mesh];
         if (!mesh) continue;
         g_obj_yaw = o->yaw;
-        g_lod_min = o->t == T_PART;        /* ボスの部位は常に細部を省く(大きい面が多く、1 面のボスで 10fps まで落ちた) */
+        g_lod_min = o->t == T_PART ? 1 : man_len ? 2 : 0;   /* ボスの部位は常に細部を省く(大きい面が多く、1 面のボスで 10fps まで落ちた)。
+                                                              * 機動の 1.2 秒は敵を矩形で描く(2 面のロールの間の敵の描画が 18ms → 7ms) */
         if (o->mesh == M_ROCKET) g_lod_min = 2;   /* 誘導弾はいつも矩形で描く(64×40 では点にしか見えない。カメラのすぐ前を飛ぶので、面で描くと 1 本 2.7ms かかった) */
         if (o->t == T_MYMIS) id = 0xFF;    /* 自分の誘導弾は当たり矩形を作らない(バルカンが手前の誘導弾に当たって壊していた) */
         if (o->t == T_PART && !o->yaw && !o->roll) {
