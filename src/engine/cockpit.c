@@ -213,13 +213,14 @@ void hud_step(void)
             }
             break;
         case 3:
-            if (sh_spd != g_spd_show) { sh_spd = g_spd_show; bot_num(21, 8, (u16)g_spd_show * 10, 3, C_CYAN, C_BLACK); return; }
+            if (sh_spd != g_spd_show) { sh_spd = g_spd_show; bot_num(21, 8, ((u16)g_spd_show * 7) >> 1, 3, C_CYAN, C_BLACK); return; }   /* spd / 2 単位/秒 × 2 m × 3.6 ≒ spd × 3.5 km/h */
             break;
         case 4:
-            if (sh_alt != g_alt_show) {
-                sh_alt = g_alt_show;
-                if (g_alt_show == 0xFF) bot_text(21, 28, "---", C_CYAN, C_BLACK);   /* 宇宙 */
-                else bot_num(21, 28, g_alt_show, 3, C_CYAN, C_BLACK);
+            if ((u8)(sh_alt ^ g_alt_show)) {
+                u8 a = sh_alt = g_alt_show;
+                /* 4 桁の m: 面の基準(見出しの alt0) + カメラの高さ × 2 m(1 単位 ≒ 2 m) */
+                if (a == 0xFF) bot_text(21, 28, "---", C_CYAN, C_BLACK);   /* 宇宙 */
+                else bot_num(17, 28, MOD->alt0 + a * 2, 4, C_CYAN, C_BLACK);
                 return;
             }
             break;

@@ -162,16 +162,44 @@ void boss_step(u8 dt)
     }
 }
 
+/* 敵・ボスの部位に n だけ当てる(ページ0に空きを作るため game.c から移した) */
+void obj_damage(Obj *o, u8 n)
+{
+    if (o->t == T_PART && (o->flags & OF_CAPSULE)) {   /* 娘を撃たない */
+        o->flash = 3;
+        damage(1);
+        pcm_say(VOICE_NOPAPA);
+        return;
+    }
+    if (o->t == T_PART && boss_intro) return;   /* 登場の間は撃てない(6.1) */
+    if (o->t == T_PART && ((o->flags & OF_DECOR) || o->group != boss_grp)) return;   /* 飾り・まだ開いていない部位 */
+    if (o->t == T_PART && (o->flags & OF_WEAK)) n = (u8)(n * 3);
+    if (g_cfg.oneshot) n = 255;
+    o->flash = 2;
+    if (o->hp > n) { o->hp -= n; return; }
+    obj_kill(o, 1);
+}
+
 /* ---- 敵 ---- */
+/* 敵の世界は、カメラの 7/8 で一緒に進む(wd)。景色はカメラの速さ(元の 8 倍)で流れ、敵から見たカメラは元の速さのまま。
+ * 自機に付いて動く型(並走など)は、残りの 1/8(rd)を足す */
+static i16 wd_x, wd_y, wd_z;
+i16 rd_x, rd_z;                 /* 面のコード(stgb.c の P_SWOOP)も使う */
+
 void obj_step(u8 dt)
 {
     u8 i;
     Obj *o = obj;
+    rd_x = cam_vx * dt; rd_z = cam_vz * dt;
+    wd_x = rd_x - (rd_x >> 3); wd_z = rd_z - (rd_z >> 3);
+    wd_y = cam_vy * dt; wd_y -= wd_y >> 3;
+    rd_x >>= 3; rd_z >>= 3;
     for (i = 0; i < MAX_OBJ; i++, o++) {
         u8 t = o->t;
         i16 dx, dy, dz;
         if (!t) continue;
         o->flash = o->flash > g_an ? o->flash - g_an : 0;
+        if (t != T_PART) { o->x += wd_x; o->y += wd_y; o->z += wd_z; }
         if (t == T_FLAK || t == T_MISSILE || t == T_MYMIS) {
             /* 残りティックで目標へ近づく。敵弾は自機の少し前(game.c の shot_tx)へ、誘導弾は目標へ */
             i16 tx = shot_tx, ty = shot_ty, tz = shot_tz;
@@ -206,8 +234,8 @@ void obj_step(u8 dt)
             switch (o->ptn) {
             case P_PARALLEL:
                 /* 自機と同じ速さで並走し、左右に振れる */
-                o->x += cam_vx * dt + (g_fz >> 6) * (SIN(o->tm) >> 6) * dt;
-                o->z += cam_vz * dt - (g_fx >> 6) * (SIN(o->tm) >> 6) * dt;
+                o->x += rd_x + (g_fz >> 6) * (SIN(o->tm) >> 6) * dt;
+                o->z += rd_z - (g_fx >> 6) * (SIN(o->tm) >> 6) * dt;
                 o->yaw = cam_yaw_path;
                 o->tm += 2 * dt;
                 if (o->st >= 225) {
@@ -267,7 +295,7 @@ void obj_step(u8 dt)
                 if (fwd < 0x0400 && fwd > -0x0200) { damage(1); fx_add(o->x, o->y, o->z, 1); o->t = T_NONE; }
                 break;
             case P_FALL:                       /* ボスの破片: 回りながら落ちて消える(宇宙では落ちずに漂う) */
-                o->x += cam_vx * dt; o->z += cam_vz * dt;
+                o->x += rd_x; o->z += rd_z;
                 if (!(MOD->flags & SF_SPACE)) o->vy += (i16)dt * 3;
                 o->y -= o->vy;
                 o->roll += (u8)(dt * 6);
@@ -280,10 +308,10 @@ void obj_step(u8 dt)
                 o->yaw = cam_yaw_path;
                 /* 上へ抜けて、3 秒後に上から戻る */
                 if (o->st < 90) o->y += 0x40 * dt;
-                else if (o->st < 180) { o->x += cam_vx * dt; o->z += cam_vz * dt; }
+                else if (o->st < 180) { o->x += rd_x; o->z += rd_z; }
                 else {
                     o->y -= 0x40 * dt;
-                    o->x += cam_vx * dt; o->z += cam_vz * dt;
+                    o->x += rd_x; o->z += rd_z;
                     if (o->st >= 250) { o->st = 0; if (fwd > 0) shot(T_MISSILE, o->x, o->y, o->z, 90); }
                 }
                 break;

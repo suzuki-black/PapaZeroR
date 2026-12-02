@@ -26,7 +26,7 @@ ASM = crt0 sys vdp gfx math raster dm xf face pcm
 CRES = view shared_ram sound hud main fx
 CP0 = game scene cockpit
 SND = modhead_snd sndfm
-RELS = $(patsubst %,$(BUILD)/%.rel,$(ASM) $(CRES) $(CP0) game_ai sndtest gen_data)
+RELS = $(patsubst %,$(BUILD)/%.rel,$(ASM) $(CRES) $(CP0) game_ai gen_data)
 HDRS = $(wildcard $(ENG)/*.h) $(BUILD)/songs.h $(BUILD)/title.h $(BUILD)/ids.h
 MODS = $(foreach n,0 1 2 3 4 5 6 7 15 16 17 18 19 20 21 22,$(BUILD)/mod$(n).bin)
 # 映像の場面(オープニング = 0、n 面の後の継ぎ目 = 14 + n)の演出のコード(op.c)の置き場所。モジュールの中身の後ろ
@@ -78,7 +78,7 @@ $(patsubst %,$(BUILD)/film%.h,$(FILMS)): $(BUILD)/ids.h
 $(patsubst %,$(BUILD)/%.rel,$(CP0)): $(BUILD)/%.rel: $(ENG)/%.c $(HDRS) | $(BUILD)
 	$(CC) $(CFLAGS) $(P0FLAGS) -c -o $@ $<
 
-$(BUILD)/game_ai.rel $(BUILD)/sndtest.rel: $(BUILD)/%.rel: $(ENG)/%.c $(HDRS) | $(BUILD)
+$(BUILD)/game_ai.rel: $(BUILD)/%.rel: $(ENG)/%.c $(HDRS) | $(BUILD)
 	$(CC) $(CFLAGS) --constseg HICODE --codeseg HICODE --opt-code-size -c -o $@ $<
 
 # 爆発(fx.c)・計器の字と数字(hud.c)・起動と表示(main.c)は大きさを優先する(常駐部が足りない。fx.c は約 370 バイト小さい)。
@@ -113,6 +113,12 @@ $(BUILD)/op%.ihx: $(BUILD)/op%.rel $(BUILD)/ressyms.rel $(BUILD)/stgsyms.rel
 	$(CC) $(MODFLAGS) --code-loc $(OP$*_BASE) -o $@ $^
 $(BUILD)/op22.rel: $(ENG)/guide.c $(HDRS) | $(BUILD)
 	$(CC) $(CFLAGS) --opt-code-size -c -o $@ $<
+# サウンドテスト(sndtest.c)も計器盤の説明のモジュール 22 に重ねる(HICODE に空きを作るため)。タイトルで M を押すと、
+# scene.c がモジュール 22 を読んで guide.c の入口を呼び、デモでないとき(g_auto = 0)はサウンドテストへ進む
+$(BUILD)/sndtest.rel: $(ENG)/sndtest.c $(HDRS) | $(BUILD)
+	$(CC) $(CFLAGS) --opt-code-size -c -o $@ $<
+$(BUILD)/op22.ihx: $(BUILD)/op22.rel $(BUILD)/sndtest.rel $(BUILD)/ressyms.rel $(BUILD)/stgsyms.rel
+	$(CC) $(MODFLAGS) --code-loc $(OP22_BASE) -o $@ $^
 # 映像の場面から呼ぶ面のコードの関数(字幕の film_say)の番地
 $(BUILD)/stgsyms.s: $(BUILD)/stg.ihx $(TOOLS)/ressyms.py
 	$(PYTHON) $(TOOLS)/ressyms.py $(BUILD)/stg.noi $@ _film_say

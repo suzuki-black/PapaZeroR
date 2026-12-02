@@ -54,7 +54,7 @@ void objs_move(u8 dt)
             }
             break;
         case P_SWOOP:       /* 後ろから頭上を追い越し、前で向きを変えて向かってくる */
-            o->x += cam_vx * dt; o->z += cam_vz * dt;
+            o->x += rd_x; o->z += rd_z;      /* 敵の世界(カメラの 7/8)に、残りの 1/8 を足して自機に付く */
             mv(p, 0x20 * dt, 0, o->y > cam_y + 0x0200 ? -0x18 * dt : 0);
             o->yaw = (u8)(cam_yaw_path + 128);
             if (f > 0x2800) { o->ptn = P_PASS; o->st = 0; o->yaw = cam_yaw_path; }

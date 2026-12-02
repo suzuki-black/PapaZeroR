@@ -37,6 +37,7 @@ typedef struct {
     const u8 *pal2;                /* EV_FADE で移る色(エンディング) */
     void (*hook)(u16 t);           /* 場面の演出(モジュールの中のコード。t = 場面の始めからのティック。0 = なし) */
     const u8 *sky;                 /* 空の飾り(筋雲・星。game.c の sky_marks)。無いモジュールは 0 の 1 バイトを指す */
+    u16 alt0;                      /* 高度計の基準(m)。計器は 基準 + カメラの高さ × 2 m */
 } Stage;
 #define MOD ((const Stage *)0x8000)
 #define SF_SPACE 1
@@ -121,6 +122,6 @@ extern u8 g_heat;
 
 /* scene.c */
 void title_run(void);
-void sound_test(void);       /* sndtest.c(HICODE)。タイトルで M */
+void sound_test(void);       /* sndtest.c(モジュール 22 に重ねる)。タイトルで M(scene.c → guide.c の入口) */
 void gameover_run(void);
 #endif

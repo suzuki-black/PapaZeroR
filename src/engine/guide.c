@@ -73,6 +73,7 @@ u8 op_hook(void)
     static const u8 regs[] = { 1, 0xA0, 0, 0x06, 2, 0x3F, 7, 0x01, 8, 0x0A, 9, 0x80, 23, 0x00, 25, 0 };
     u8 i, k, t, key = 0;
     const char *p;
+    if (!g_auto) { sound_test(); return 0; }   /* タイトルで M(scene.c)。デモの前の説明は g_auto = 2 で来る */
     while (g_flip_req) wait_tick();
     pcm_stop();
     split_off();
@@ -80,7 +81,7 @@ u8 op_hook(void)
     vdp_set_palette(0, pal_fixed);
     for (i = 0; i < PANEL; i++) { lb_at(0, i); vdp_fill(0x11, 128); }
     /* 計器に見本の値を出す(得点 012340、残り 5:50) */
-    life = 8; mis_left = MIS_MAX; g_score = 1234; g_clock = 0x55; g_spd_show = 33; g_alt_show = 12; g_heat = 12;
+    life = 8; mis_left = MIS_MAX; g_score = 1234; g_clock = 0x55; g_spd_show = 112; g_alt_show = 6; g_heat = 12;
     cockpit_reset();
     for (i = 0; i < 9; i++) hud_step();
     vdp_wreg(1, 0xE0);

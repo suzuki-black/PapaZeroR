@@ -121,23 +121,6 @@ void obj_kill(Obj *o, u8 scored)
     o->t = T_NONE;
 }
 
-void obj_damage(Obj *o, u8 n)
-{
-    if (o->t == T_PART && (o->flags & OF_CAPSULE)) {   /* 娘を撃たない */
-        o->flash = 3;
-        damage(1);
-        pcm_say(VOICE_NOPAPA);
-        return;
-    }
-    if (o->t == T_PART && boss_intro) return;   /* 登場の間は撃てない(6.1) */
-    if (o->t == T_PART && ((o->flags & OF_DECOR) || o->group != boss_grp)) return;   /* 飾り・まだ開いていない部位 */
-    if (o->t == T_PART && (o->flags & OF_WEAK)) n = (u8)(n * 3);
-    if (g_cfg.oneshot) n = 255;
-    o->flash = 2;
-    if (o->hp > n) { o->hp -= n; return; }
-    obj_kill(o, 1);
-}
-
 /* ニアクリップ面より手前の頂点を含む面を切って塗る(face.s の faces_draw から。常駐部に空きが無いのでページ0に置く) */
 extern u8 g_fd_flash;
 static const V3 *fp[4];
@@ -878,7 +861,7 @@ static u8 stage_body(u8 mod)
             g_perf_frame = timer_read() - t;
             g_last_polys = g_perf_polys; g_last_verts = g_perf_verts;
         }
-        g_spd_show = (u8)(spd_cur + 30);
+        g_spd_show = spd_cur;
         g_alt_show = g_space ? 0xFF : (u8)(cam_y >> 8);   /* 宇宙には高さが無い(計器は「---」) */
         g_min_ticks = 2;                   /* ゲームの本体だけ 30fps まで(ほかの場面はフレームで数えるので 20fps のまま) */
         present();

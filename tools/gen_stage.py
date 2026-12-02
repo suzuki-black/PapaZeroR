@@ -115,8 +115,8 @@ def build(mod, ids, nids, out):
             w = mod.waves[i:i + 120]
             d += bytes([len(w), 11 | 0x80]) + bytes(v for pt in w for v in pt)   # 11 = src/engine/engine.h の C_GND1
         sky = b.add(bytes(d) + b'\0')
-    hdr = struct.pack('<HHHHHHHHHBBBBHHH', sa, len(mod.sections), ea, len(mod.events), pal, meshes, st, ba, name,
-                      mod.bgm, mod.flags, mod.weapon, mod.ahead - 1, pal2, 0, sky)
+    hdr = struct.pack('<HHHHHHHHHBBBBHHHH', sa, len(mod.sections), ea, len(mod.events), pal, meshes, st, ba, name,
+                      mod.bgm, mod.flags, mod.weapon, mod.ahead - 1, pal2, 0, sky, mod.alt0)
     b.b[:len(hdr)] = hdr
     limit = mod.op_base - BASE if mod.op_base else DATA_LIMIT
     if len(b.b) > limit:

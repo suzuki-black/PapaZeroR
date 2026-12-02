@@ -48,6 +48,7 @@ void caption(const char *s, u8 color, u8 t);
 void damage(u8 n);
 Obj *obj_new(u8 t);
 void obj_kill(Obj *o, u8 scored);
+extern i16 rd_x, rd_z;          /* game_ai.c: 自機に付いて動く型が足す、カメラの残りの 1/8(このティックの分) */
 void obj_damage(Obj *o, u8 n);
 void shot(u8 t, i16 x, i16 y, i16 z, u8 tm);
 void laser_start(u8 owner, u8 kind);

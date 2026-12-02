@@ -43,6 +43,13 @@ static void config_show(void)
 
 static void title_pic(void);
 
+/* サウンドテストはモジュール 22 に重ねてある(sndtest.c)。読み込んで、guide.c の入口から入る(g_auto = 0 なのでサウンドテストへ) */
+static void snd_open(void)
+{
+    mod_load_now(MOD_GUIDE);
+    ((void (*)(void))MOD->hook)();
+}
+
 /* タイトルから入る画面(隠しコンフィグ・サウンドテスト): 下は黒帯にして f を呼び、終わったらタイトルの絵を描き直す */
 static void sub_screen(void (*f)(void))
 {
@@ -106,7 +113,7 @@ void title_run(void)
         }
         /* M(B キーではない。B は隠しコマンドに使う)でサウンドテスト */
         if ((in & ~prev & IN_B) && !(in & IN_KEY_B)) {
-            sub_screen(sound_test);
+            sub_screen(snd_open);
             bgm_play(SONG_TITLE);
             prev = 0xFF;
             continue;

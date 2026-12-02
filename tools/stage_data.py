@@ -36,6 +36,10 @@ class Mod:
         self.models = ['FLAK', 'ROCKET', 'SUPPLY', 'MEDIC']
         self.boss = None
         self.waves = []                 # 海の白波: 64 単位四方の中の (x, z)(0〜63)。海の面に敷き詰めて、飛ぶと手前へ流れる
+        self.wavemode = False           # True: spawn の敵を周回区間の波に組み直す(make_waves)
+        self.pend, self.pend_ev = [], []
+        self.wave_span, self.wave_most = 36, 6     # 1 つの波にまとめる、元の出る位置の幅(単位)と敵の数
+        self.alt0 = 0                   # 高度計の基準(m)。計器は 基準 + カメラの高さ × 2 m(1 単位 ≒ 2 m)を出す
         self.sky = []                   # 空の飾り: (色, 方位, 仰角, 長さ)。方位は北から東回り、角度は 256 で 1 周(1 ≒ 画面の 1 ブロック)。長さ 0 = 星、それ以外 = 横に伸びる筋雲
         self._p = []          # 点ごとの (x, y, z, yaw_rad, spd)
 
@@ -46,6 +50,8 @@ class Mod:
         self.circles = []
         m = 0
         out = []
+        if self.stg:
+            segs = [(ln, dyaw, dy, spd * SPD_K) for ln, dyaw, dy, spd in segs]
         for ln, dyaw, dy, spd in segs:
             if dyaw == LAP:
                 assert m % 8 == 0 and ln % 8 == 0, (self.name, m)
@@ -98,6 +104,9 @@ class Mod:
         self.events.append((at, cmd, a, b, c, x, y, z))
 
     def spawn(self, at, t, m, lat, alt, ptn, yaw=0):
+        if self.wavemode:               # 波に組み直す面: 置き場所は make_waves で決める
+            self.pend.append((at, t, m, lat, alt, ptn, yaw))
+            return
         if t in ENEMY_MODELS and ENEMY_MODELS[t] not in self.models:
             self.models.append(ENEMY_MODELS[t])
         x, y, z = self.at(m, lat, alt)
@@ -109,6 +118,9 @@ class Mod:
 
     def text(self, at, s, color=0):
         self.strs.append(s)
+        if self.wavemode:
+            self.pend_ev.append((at, EV_TEXT, len(self.strs) - 1, color))
+            return
         self.ev(at, EV_TEXT, len(self.strs) - 1, color)
 
     def sub(self, at, s):
@@ -116,10 +128,34 @@ class Mod:
         self.ev(at, EV_SUB, len(self.strs) - 1)
 
     def prompt(self, at, kind, frames):
+        if self.wavemode:
+            self.pend_ev.append((at, EV_PROMPT, kind, frames))
+            return
         self.ev(at, EV_PROMPT, kind, frames)
 
     def roll(self, at, frames, step):
         self.ev(at, EV_ROLL, frames, step)
+
+    def wave(self, n, w, foes, extra=()):
+        """周回区間 n の w 番目の波(TrolleyHomeRun の周回する戦闘区間と同じ考え)。foes = [(種類, 先の距離, 横, 高さ, 型, ヨー)]。
+        0 番目は区間に入る少し前に出す。1 番目からは前の波を倒しきって区間の終わりに来たときに出し、
+        区間の先へまっすぐ延ばした位置に置く(周回で区間の初めへ戻るとき、物体も同じだけずれる)。各波の後に周回の命令"""
+        a = self.circles[n]
+        end = a + LAP_LEN - 2
+        trig = a - 8 if w == 0 else end
+        px, py, pz, yaw, _ = self._p[a // 2]
+        for cmd, e1, e2 in extra:                 # 字幕・機動の指示は、波と一緒に出す
+            self.ev(trig, cmd, e1, e2)
+        for f in foes:
+            t, off, lat, alt, ptn = f[:5]
+            yw = f[5] if len(f) > 5 else 0
+            if t in ENEMY_MODELS and ENEMY_MODELS[t] not in self.models:
+                self.models.append(ENEMY_MODELS[t])
+            d = trig + off - a
+            x = px + d * math.sin(yaw) + lat * math.cos(yaw)
+            z = pz + d * math.cos(yaw) - lat * math.sin(yaw)
+            self.ev(trig, EV_SPAWN, t, ptn, yw, self.wrap(x), self.wrap(alt), self.wrap(z))
+        self.ev(end, EV_LOOP, x=a)
 
     def lap(self, n):
         """n 番目の周回区間(まっすぐ LAP_LEN 単位)に、敵が残っていれば初めへ戻る命令を置く"""
@@ -137,12 +173,62 @@ class Mod:
         x, y, z = pos
         self.ev(at, EV_BOSS, x=self.wrap(x), y=self.wrap(y), z=self.wrap(z))
 
+    # 波の中で出す時刻をずらす分を、出す距離に足す型(自機に付かず、敵の世界で近づいてくるもの)
+    STAGGER = None
+
+    def make_waves(self):
+        """spawn で溜めた敵を、ボスの前の周回区間に波として配る(TrolleyHomeRun の周回する戦闘区間と同じ考え)。
+        面を 8 倍の速さで飛ぶので、道中は景色を見せて速く抜け、敵とは周回区間で戦う。元の台本の順番のまま区間に分け、
+        区間の中は、元の出る位置が span 単位以内・敵 most 体以内を 1 つの波にする。波の中で後から出ていた敵は、
+        その分だけ遠くに置く(近づく速さは元のままなので、元と同じ間合いで来る)。text・prompt は、その位置の敵と同じ波に付ける"""
+        span, most = self.wave_span, self.wave_most
+        areas = len(self.circles) - 1
+        ats = sorted({p[0] for p in self.pend})
+        groups = [[] for _ in range(areas)]
+        for i, a in enumerate(ats):
+            groups[min(areas - 1, i * areas // len(ats))].append(a)
+        stag = {P_HOLD, P_PASS, P_CROSS, P_DRIFT, P_TAIL, P_BOUNCE, P_WEAVE}
+        evs = sorted(self.pend_ev)
+        for n, g in enumerate(groups):
+            waves, cur = [], []
+            for a in g:
+                k = sum(1 for p in self.pend if p[0] == a)
+                if cur and (a - cur[0] > span or sum(1 for p in self.pend if p[0] in cur) + k > most):
+                    waves.append(cur); cur = []
+                cur.append(a)
+            if cur:
+                waves.append(cur)
+            lap_y = self._p[self.circles[n] // 2][1]
+            for w, wa in enumerate(waves):
+                foes = []
+                for at, t, m, lat, alt, ptn, yaw in self.pend:
+                    if at not in wa:
+                        continue
+                    off = m - at + (at - wa[0] if ptn in stag else 0)
+                    if alt is None:
+                        y = lap_y
+                    elif alt < 3:                                   # 地上・海の上の物は、その高さのまま
+                        y = alt
+                    else:                                           # 空の物は、元の経路の高さとの差を区間の高さに足す
+                        y = lap_y + alt - self.at(m)[1]
+                    foes.append((t, off, lat, y, ptn, yaw))
+                extra = [e for e in evs if e[0] <= wa[-1]]
+                evs = [e for e in evs if e not in extra]
+                self.wave(n, w, foes, [e[1:] for e in extra])
+        for e in evs:                                       # 最後の敵より後(ボスの前の字幕など)は、経路の位置のまま
+            self.ev(*e)
+
     def end(self):
+        if self.wavemode:
+            self.make_waves()
         # 最後のまっすぐな区間(ボスを倒した後の余韻。面の速さで約 6 秒)を飛び切ったら終える
         self.ev(len(self._p) * 2 - 24, EV_END)
 
 
 LAP = 'LAP'
+# 面の速さの倍率。面ごとの速さ(14〜26)は敵との間合いで決めた値で、景色だけをこの倍率で速く流す(1 面で約 400 km/h。
+# 敵は game_ai.c の obj_step で、カメラの 7/8 で一緒に進む世界にいるので、敵から見た速さは元のまま)。game_ai.c の >> 3 と合わせる
+SPD_K = 8
 LAP_LEN = 128
 
 
@@ -248,39 +334,29 @@ def s1():
     pats, over = towns()
     s.finish(lambda k: over if k in (42, 78) else pats[(k * 5 + k // 7) % len(pats)])
     # 周回区間 0: 160-288、1: 416-544、2: 832-960、ボス: 992-1120
-    s.lap(0); s.lap(1); s.lap(2); s.lap(3)
+    s.lap(3)
     s.text(32, 'ROOFTOPS!')
-    for at in (16, 44, 72, 112, 140):
-        s.spawn(at, E01, at + 30, -3 if at % 8 else 3, .6, P_PARALLEL)
-        s.spawn(at, E01, at + 34, 5 if at % 8 else -5, .6, P_PARALLEL)
-    for at in (60, 100, 124):
-        s.spawn(at, E02, at + 50, 7, .8, P_HOLD); s.spawn(at, E02, at + 58, -8, .8, P_HOLD)
-    s.item(90, SUPPLY, 140, 3, 8); s.item(150, MEDIC, 190, -3, 7)
-    for at in (166, 186, 206):
-        s.spawn(at, E02, at + 40, -5, .8, P_HOLD); s.spawn(at, E01, at + 30, 4, .6, P_PARALLEL)
-    for at in (240, 262, 284, 306, 328):
-        s.spawn(at, E01, at + 30, 3, .6, P_PARALLEL); s.spawn(at, E02, at + 50, -7, .8, P_HOLD)
-    s.prompt(332, PR_DIVE, 60)
-    s.text(328, 'OVERPASS!')
-    for at in (350, 372, 394):
-        s.spawn(at, E02, at + 45, 6 if at < 390 else -10, .8, P_HOLD); s.spawn(at, E02, at + 52, -6, .8, P_HOLD)
-    for at in (430, 452, 474, 496):
-        s.spawn(at, E01, at + 30, -3, .6, P_PARALLEL); s.spawn(at, E01, at + 30, 4, .6, P_PARALLEL)
-    # 後半: 町の上に P-51 が降りてくる(蛇行・後ろから追い越す)。2 つ目の高架の下をくぐる
-    s.text(548, 'P-51S!')
-    for at in (552, 586, 620):
-        s.spawn(at, E04, at + 70, -4, 9, P_WEAVE, 128); s.spawn(at, E04, at + 74, 5, 10, P_WEAVE, 128)
-    for at in (570, 604, 638):
-        s.spawn(at, E02, at + 50, -7, .8, P_HOLD); s.spawn(at, E01, at + 30, 3, .6, P_PARALLEL)
-    s.item(600, SUPPLY, 650, 0, 8)
-    s.prompt(616, PR_DIVE, 60)
-    s.text(612, 'OVERPASS!')
-    for at in (660, 700, 740):
-        s.spawn(at, E04, at - 8, 0, 12, P_SWOOP, 128)
-        s.spawn(at, E02, at + 46, 7, .8, P_HOLD); s.spawn(at, E02, at + 54, -7, .8, P_HOLD)
-    s.item(720, MEDIC, 770, -2, 7)
-    for at in (770, 796, 822, 848):
-        s.spawn(at, E01, at + 30, -4, .6, P_PARALLEL); s.spawn(at, E04, at + 60, 0, 10, P_ORBIT, 128)
+    s.item(90, SUPPLY, 140, 3, 8)
+    B, T, W = E01, E02, E04
+    # 区間 0(160-288): バイク → 戦車 → 混ぜて
+    s.wave(0, 0, [(B, 30, -3, .6, P_PARALLEL), (B, 34, 5, .6, P_PARALLEL), (B, 44, 3, .6, P_PARALLEL), (B, 48, -5, .6, P_PARALLEL)])
+    s.wave(0, 1, [(T, 50, 7, .8, P_HOLD), (T, 58, -8, .8, P_HOLD), (T, 70, -5, .8, P_HOLD), (T, 78, 6, .8, P_HOLD), (B, 30, 4, .6, P_PARALLEL), (B, 36, -4, .6, P_PARALLEL)])
+    s.wave(0, 2, [(T, 50, -7, .8, P_HOLD), (T, 64, 7, .8, P_HOLD), (B, 30, 3, .6, P_PARALLEL), (B, 40, -3, .6, P_PARALLEL), (T, 76, -6, .8, P_HOLD)])
+    s.prompt(296, PR_DIVE, 60)
+    s.text(292, 'OVERPASS!')
+    s.item(330, MEDIC, 380, -3, 7)
+    # 区間 1(416-544): 戦車の列 → バイクの群れ
+    s.wave(1, 0, [(T, 45, 6, .8, P_HOLD), (T, 52, -6, .8, P_HOLD), (T, 67, 6, .8, P_HOLD), (T, 74, -6, .8, P_HOLD), (T, 89, -10, .8, P_HOLD), (T, 96, -6, .8, P_HOLD)])
+    s.wave(1, 1, [(B, 30, -3, .6, P_PARALLEL), (B, 30, 4, .6, P_PARALLEL), (B, 42, -3, .6, P_PARALLEL), (B, 42, 4, .6, P_PARALLEL), (B, 54, -3, .6, P_PARALLEL), (B, 54, 4, .6, P_PARALLEL)])
+    s.text(552, 'P-51S!')
+    s.prompt(584, PR_DIVE, 60)
+    s.text(580, 'OVERPASS!')
+    s.item(640, SUPPLY, 690, 0, 8)
+    # 区間 2(832-960): P-51 の蛇行 → 混ぜて → 急降下 → 回り込み
+    s.wave(2, 0, [(W, 70, -4, 9, P_WEAVE, 128), (W, 74, 5, 10, P_WEAVE, 128), (W, 90, -4, 9, P_WEAVE, 128), (W, 94, 5, 10, P_WEAVE, 128)])
+    s.wave(2, 1, [(T, 50, -7, .8, P_HOLD), (B, 30, 3, .6, P_PARALLEL), (T, 64, 7, .8, P_HOLD), (B, 40, -3, .6, P_PARALLEL), (T, 78, -7, .8, P_HOLD)])
+    s.wave(2, 2, [(W, -8, 0, 12, P_SWOOP, 128), (T, 46, 7, .8, P_HOLD), (T, 54, -7, .8, P_HOLD), (W, -20, 3, 12, P_SWOOP, 128), (T, 70, 7, .8, P_HOLD)])
+    s.wave(2, 3, [(B, 30, -4, .6, P_PARALLEL), (W, 60, 0, 10, P_ORBIT, 128), (B, 40, 4, .6, P_PARALLEL), (W, 70, 0, 10, P_ORBIT, 128)])
     s.item(930, MEDIC, 980, 2, 7)
     s.setboss(0, 0, 24, [
         ('B_BALLOON', -14, 2, 0, 6, 0, 0, 1), ('B_BALLOON', -7, 5, 6, 6, 0, 0, 1), ('B_BALLOON', 0, 2, 0, 6, 0, 0, 1),
@@ -308,7 +384,9 @@ def s2():
     pats = [q, a, c, q, b, a, d, c]
     s.finish(lambda k: pats[(k * 3 + k // 5) % len(pats)])
     # 周回区間 0: 168-296、1: 376-504、2: 984-1112、ボス: 1144-1272
-    s.lap(0); s.lap(1); s.lap(2); s.lap(3)
+    s.wavemode = True                   # 敵は周回区間の波で出す(make_waves)
+    s.wave_span, s.wave_most = 60, 10   # 敵が多く、戦艦は硬いので、大きな波にまとめる(6 体ずつでは道中が今までの約 2 倍に延びた)
+    s.lap(3)
     s.text(40, 'BANDITS!')
     for at in (16, 48, 80, 112):
         s.spawn(at, E04, at + 70, -6, 25, P_PASS, 128); s.spawn(at, E04, at + 76, 5, 22, P_PASS, 128)
@@ -349,6 +427,7 @@ def s3():
     s.weapon = 3                        # 秘密兵器: P-51 の群れ
     # 前半は谷の上(28。壁は 24 まで)で追っ手と空中戦。中ほどで谷へ降り、谷底の基地(戦車)を叩きながら谷を抜けてボスへ
     s.y0 = 28
+    s.alt0 = 800                        # 高度計: 谷底が標高 800 m
     sp = 24
     s.segs((80, 0, 0, sp), (40, 35, 0, sp), (40, -70, 0, sp), (40, 35, 0, sp), *lap_segs(sp), (56, 30, -10, sp), (56, -30, -11, sp), *lap_segs(sp),
            (64, 0, 0, sp), (48, 40, 0, sp), (48, -40, 0, sp), (64, 0, 0, sp), (48, -30, 0, sp), (48, 30, 0, sp), (96, 0, 0, sp), *lap_segs(sp),
@@ -370,7 +449,8 @@ def s3():
     pats = [a, a, b, a, c, a, aa, a]
     s.finish(lambda k: None if k % 2 else br if k in (24, 78, 112) else pats[(k // 2 * 3) % len(pats)])
     # 周回区間 0: 200-328、1: 440-568、2: 984-1112、ボス: 1136-1264
-    s.lap(0); s.lap(1); s.lap(2); s.lap(3)
+    s.wavemode = True                   # 敵は周回区間の波で出す(make_waves)
+    s.lap(3)
     s.text(36, 'BEHIND YOU!')
     for at in (16, 44, 76, 108):
         s.spawn(at, E04, at + 70, -6, 30, P_PASS, 128); s.spawn(at, E04, at + 80, 3, 27, P_PASS, 128)
@@ -408,6 +488,7 @@ def s4():
                       (60, 10, 0), (9, 11, 0), (38, 13, 0), (57, 2, 0))              # 夜: まばらな星
     # 雲の峰(18 まで)の上を飛ぶ(前は 12 で、雲の海の中に沈んで見えた)
     s.y0 = 20
+    s.alt0 = 2000                       # 高度計: 雲の海の上(雲の面が 2000 m)
     s.weapon = 4                        # 秘密兵器: 横一列の弾幕
     sp = 20
     s.segs((104, 0, 0, sp), (32, 20, 0, sp), *lap_segs(sp), (32, -20, 2, sp), (80, 0, 0, sp), *lap_segs(sp),
@@ -420,7 +501,8 @@ def s4():
     pats = [a, Mesh().face([(-1, 0, 0), (0, 0, 1), (1, 0, 0)], CLOUD), b, a, c, a]
     s.finish(lambda k: d if k % 16 == 3 else pats[(k * 5) % len(pats)])
     # 周回区間 0: 136-264、1: 376-504、2: 920-1048、ボス: 1072-1200
-    s.lap(0); s.lap(1); s.lap(2); s.lap(3)
+    s.wavemode = True                   # 敵は周回区間の波で出す(make_waves)
+    s.lap(3)
     s.text(36, 'AIRSHIPS!')
     for at in (16, 48, 84, 120):
         s.spawn(at, E05, at + 60, -24, 28, P_CROSS); s.spawn(at, E05, at + 76, -30, 24, P_CROSS)
@@ -459,6 +541,7 @@ def s5():
     s = Mod(5, 'STAGE 5 / THE STRATOSPHERE', TWILIGHT, 'STAGE5', radio='PAPA, HURRY!', line='NICE WINGS.')
     s.sky = sky_stars((6, 8, 0), (19, 10, 0), (31, 7, 1), (44, 9, 0), (55, 7, 0), (61, 11, 0))   # 成層圏: 上のほうにかすかな星(この面は少し見下ろすので低めに)
     s.y0 = 22
+    s.alt0 = 9000                       # 高度計: 成層圏の下の端(計器は 4 桁なので 1 万 m 未満)
     s.weapon = 5                        # 秘密兵器: 大きな誘導弾
     s.models.append('ROCKETL')
     sp = 26
@@ -471,7 +554,9 @@ def s5():
     pats = [a, Mesh().face([(-1, 0, 0), (0, 0, 1), (1, 0, 0)], CLOUD), b, a]
     s.finish(lambda k: c if k == 66 else pats[(k * 3) % len(pats)])
     # 周回区間 0: 128-256、1: 368-496、2: 912-1040、ボス: 1064-1192
-    s.lap(0); s.lap(1); s.lap(2); s.lap(3)
+    s.wavemode = True                   # 敵は周回区間の波で出す(make_waves)
+    s.wave_span, s.wave_most = 60, 10   # 上へ抜けて戻る敵・後ろに付く敵が多く、1 つの波が長いので、大きな波にまとめる
+    s.lap(3)
     s.text(36, 'MISSILES!')
     for at in (16, 44, 76, 108, 136):
         s.spawn(at, E06, at + 70, 3, 30, P_BOUNCE, 128); s.spawn(at, E04, at + 84, -4, 32, P_PASS, 128)
@@ -518,7 +603,8 @@ def s6():
     pats = [None, a, None, b, None, c]
     s.finish(lambda k: pats[(k * 5) % len(pats)])
     # 周回区間 0: 136-264、1: 384-512、2: 928-1056、ボス: 1080-1208
-    s.lap(0); s.lap(1); s.lap(2); s.lap(3)
+    s.wavemode = True                   # 敵は周回区間の波で出す(make_waves)
+    s.lap(3)
     s.text(36, 'THE ORBIT BASE!')
     s.ev(8, EV_PAL, 1)                  # 常にゆっくり回る
     for at in (16, 40, 64, 92, 120, 148):
@@ -574,7 +660,8 @@ def s7():
     nb = (s.circles[-1] - 24) // 8
     s.finish(lambda k: pats[(k * 3) % len(pats)] if k < nb else None)
     # 周回区間 0: 136-264、1: 424-552、2: 840-968、ボス: 992-1120
-    s.lap(0); s.lap(1); s.lap(2); s.lap(3)
+    s.wavemode = True                   # 敵は周回区間の波で出す(make_waves)
+    s.lap(3)
     s.text(36, 'DEEP SPACE!')
     for at in (16, 44, 72, 100, 128):
         s.spawn(at, E07, at + 56, -5, 62, P_DRIFT); s.spawn(at, E06, at + 70, 4, 60, P_WEAVE, 128)
