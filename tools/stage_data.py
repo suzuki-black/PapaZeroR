@@ -526,6 +526,7 @@ def s4():
     s.finish(lambda k: d if k % 16 == 3 else pats[(k * 5) % len(pats)])
     # 周回区間 0: 136-264、1: 376-504、2: 920-1048、ボス: 1072-1200
     s.wavemode = True                   # 敵は周回区間の波で出す(make_waves)
+    s.wave_span, s.wave_most = 24, 3    # 6 体の波だと敵が今までの 1.5 倍重なり、fps が 1 下がった
     s.lap(3)
     s.text(36, 'AIRSHIPS!')
     for at in (16, 48, 84, 120):
