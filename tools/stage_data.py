@@ -39,6 +39,7 @@ class Mod:
         self.wavemode = False           # True: spawn の敵を周回区間の波に組み直す(make_waves)
         self.pend, self.pend_ev = [], []
         self.wave_span, self.wave_most = 36, 6     # 1 つの波にまとめる、元の出る位置の幅(単位)と敵の数
+        self.wave_cap = 99                         # 1 つの波で一度に出す敵の数の上限(超えた分は次の波へ)
         self.alt0 = 0                   # 高度計の基準(m)。計器は 基準 + カメラの高さ × 2 m(1 単位 ≒ 2 m)を出す
         self.sky = []                   # 空の飾り: (色, 方位, 仰角, 長さ)。方位は北から東回り、角度は 256 で 1 周(1 ≒ 画面の 1 ブロック)。長さ 0 = 星、それ以外 = 横に伸びる筋雲
         self._p = []          # 点ごとの (x, y, z, yaw_rad, spd)
@@ -139,6 +140,11 @@ class Mod:
         self.ev(at, EV_ROLL, frames, step)
 
     def wave(self, n, w, foes, extra=()):
+        if len(foes) > self.wave_cap:             # 一度に出す敵を wave_cap 体までに分ける(多いと描くのが重い)
+            foes = sorted(foes, key=lambda f: f[1])
+            self.wave(n, w, foes[:self.wave_cap], extra)
+            self.wave(n, 1, foes[self.wave_cap:])
+            return
         """周回区間 n の w 番目の波(TrolleyHomeRun の周回する戦闘区間と同じ考え)。foes = [(種類, 先の距離, 横, 高さ, 型, ヨー)]。
         0 番目は区間に入る少し前に出す。1 番目からは前の波を倒しきって区間の終わりに来たときに出し、
         区間の先へまっすぐ延ばした位置に置く(周回で区間の初めへ戻るとき、物体も同じだけずれる)。各波の後に周回の命令"""
@@ -220,7 +226,22 @@ class Mod:
         for e in evs:                                       # 最後の敵より後(ボスの前の字幕など)は、経路の位置のまま
             self.ev(*e)
 
+    def fit_rolls(self):
+        """演出のロール(EV_ROLL)を、次のロールまでに回り終えるように縮める(回る角度は同じ)。次のロールが始まると前の残りは
+        捨てられるので、8 倍の速さで間が詰まると傾いたまま残り(3 面の S 字の後)、空を傾けて塗る分だけ面の間ずっと重くなった"""
+        rolls = sorted((e for e in self.events if e[1] == EV_ROLL), key=lambda e: e[0])
+        for e, nx in zip(rolls, rolls[1:]):
+            at, cmd, frames, step = e[:4]
+            spd = self._p[min(at // 2, len(self._p) - 1)][4]
+            gap = int((nx[0] - at) / (spd / 2.0) * 20) - 1          # 次のロールまでのフレーム(20fps。1 フレーム = g_an 1 つ)
+            if step and frames > gap:
+                k = max(1, gap)
+                st = int(round(frames * step / k))
+                assert -127 <= st <= 127, (self.name, at)
+                self.events[self.events.index(e)] = (at, cmd, k, st) + tuple(e[4:])
+
     def end(self):
+        self.fit_rolls()
         if self.wavemode:
             self.make_waves()
         # 最後のまっすぐな区間(ボスを倒した後の余韻。面の速さで約 6 秒。面は倍率 SPD_K で飛ぶので、区間も倍率だけ長い)を飛び切ったら終える
@@ -336,6 +357,7 @@ def s1():
     pats, over = towns()
     s.finish(lambda k: over if k in (42, 78) else pats[(k * 5 + k // 7) % len(pats)])
     # 周回区間 0: 160-288、1: 416-544、2: 832-960、ボス: 992-1120
+    s.wave_cap = 3                      # 4 体以上を一度に出すと、普段の fps が 0.1.1 より 2 下がった
     s.lap(3)
     s.text(32, 'ROOFTOPS!')
     s.item(90, SUPPLY, 140, 3, 8)
@@ -606,6 +628,7 @@ def s6():
     s.finish(lambda k: pats[(k * 5) % len(pats)])
     # 周回区間 0: 136-264、1: 384-512、2: 928-1056、ボス: 1080-1208
     s.wavemode = True                   # 敵は周回区間の波で出す(make_waves)
+    s.wave_span, s.wave_most = 24, 3    # 宇宙の面は 6 体の波だと敵が今までの 2〜3 倍重なり、fps が 2〜6 下がった
     s.lap(3)
     s.text(36, 'THE ORBIT BASE!')
     s.ev(8, EV_PAL, 1)                  # 常にゆっくり回る
@@ -663,6 +686,7 @@ def s7():
     s.finish(lambda k: pats[(k * 3) % len(pats)] if k < nb else None)
     # 周回区間 0: 136-264、1: 424-552、2: 840-968、ボス: 992-1120
     s.wavemode = True                   # 敵は周回区間の波で出す(make_waves)
+    s.wave_span, s.wave_most = 24, 3    # 宇宙の面は 6 体の波だと敵が今までの 2〜3 倍重なり、fps が 2〜6 下がった
     s.lap(3)
     s.text(36, 'DEEP SPACE!')
     for at in (16, 44, 72, 100, 128):

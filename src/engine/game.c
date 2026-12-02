@@ -843,7 +843,7 @@ static u8 stage_body(u8 mod)
             g_perf_polys = 0; g_perf_verts = 0;
             g_spr_live = 1;                /* 描画の間は VDP に触らない。照準は割り込みが書く */
             sky_draw(g_space);
-            sky_marks();
+            if (!man_len) sky_marks();     /* 機動(ロール・宙返り・急降下)の 1.2 秒は空の飾りを省く。傾いた筋雲・星・白波は 1 ブロックずつ塗るので重く、2 面のロールは 14fps に落ちた */
             aim_poll();
             g_ph[0] = timer_read() - t;
             sects_draw();
