@@ -52,6 +52,8 @@ class Mod:
         out = []
         if self.stg:
             segs = [(ln, dyaw, dy, spd * SPD_K) for ln, dyaw, dy, spd in segs]
+            # ボスを倒した後のまっすぐな区間も倍率だけ長くする(短いままだと 1 秒足らずで面が終わり、クリアの曲が途中で切れた)
+            segs[-1] = (segs[-1][0] * SPD_K,) + tuple(segs[-1][1:])
         for ln, dyaw, dy, spd in segs:
             if dyaw == LAP:
                 assert m % 8 == 0 and ln % 8 == 0, (self.name, m)
@@ -221,7 +223,7 @@ class Mod:
     def end(self):
         if self.wavemode:
             self.make_waves()
-        # 最後のまっすぐな区間(ボスを倒した後の余韻。面の速さで約 6 秒)を飛び切ったら終える
+        # 最後のまっすぐな区間(ボスを倒した後の余韻。面の速さで約 6 秒。面は倍率 SPD_K で飛ぶので、区間も倍率だけ長い)を飛び切ったら終える
         self.ev(len(self._p) * 2 - 24, EV_END)
 
 
@@ -385,7 +387,7 @@ def s2():
     s.finish(lambda k: pats[(k * 3 + k // 5) % len(pats)])
     # 周回区間 0: 168-296、1: 376-504、2: 984-1112、ボス: 1144-1272
     s.wavemode = True                   # 敵は周回区間の波で出す(make_waves)
-    s.wave_span, s.wave_most = 60, 10   # 敵が多く、戦艦は硬いので、大きな波にまとめる(6 体ずつでは道中が今までの約 2 倍に延びた)
+    s.wave_span, s.wave_most = 72, 12   # 敵が多く、戦艦は硬いので、大きな波にまとめる(6 体ずつでは道中が今までの約 2 倍に延びた)
     s.lap(3)
     s.text(40, 'BANDITS!')
     for at in (16, 48, 80, 112):

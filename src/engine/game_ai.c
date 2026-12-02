@@ -5,6 +5,7 @@
  */
 #include "game_int.h"
 
+#define ROLL_LEAD 60             /* レーザーの ROLL! を出すのは発射の何ティック前か(機動の無敵 80 より 20 短く) */
 const LaserDef ldef[5] = {
     { C_ORANGE, 120, 30, 2, 6, 2, 3 },     /* 化学 */
     { C_GREEN,   30, 24, 1, 3, 1, 99 },    /* 固体(撃って止める時間がない) */
@@ -52,7 +53,7 @@ void laser_start(u8 owner, u8 kind)
     for (i = 0; i < MAX_LASER; i++, l++) if (l->kind == 0xFF) {
         l->owner = owner; l->kind = kind; l->st = 0; l->t = ldef[kind].charge; l->mhp = ldef[kind].mhp;
         se_play(SE_ALARM);
-        if (!pr_kind) { pr_kind = PR_ROLL; pr_t = l->t > 90 ? 90 : l->t; pcm_say(VOICE_ROLL); }
+        if (!pr_kind && l->t <= ROLL_LEAD) { pr_kind = PR_ROLL; pr_t = l->t; pcm_say(VOICE_ROLL); }   /* 溜めが長いものは obj_step で発射の 1 秒前に */
         return;
     }
 }
@@ -326,7 +327,13 @@ void obj_step(u8 dt)
             if (l->kind == 0xFF) continue;
             d = &ldef[l->kind];
             if (!obj[l->owner].t) { if (l->st == 0) g_score += 30; l->kind = 0xFF; continue; }
-            if (l->t > dt) { l->t -= dt; continue; }
+            if (l->t > dt) {
+                /* ROLL! は発射の ROLL_LEAD ティック前に出す(受付のどこで押しても、機動の無敵 80 ティックが発射の瞬間を覆う)。
+                 * 前は溜め始めに出していて、溜めの長いレーザー(化学 120・自由電子 180)は、早く押すと無敵が先に切れて当たった。
+                 * 台本の ROLL! が出ていれば、それをこのレーザーに合わせ直す */
+                if (!l->st && l->t > ROLL_LEAD && l->t - dt <= ROLL_LEAD && pr_kind <= PR_ROLL) { pr_kind = PR_ROLL; pr_t = ROLL_LEAD; pcm_say(VOICE_ROLL); }
+                l->t -= dt; continue;
+            }
             if (l->st == 0) { l->st = 1; l->t = d->fire; se_play(SE_LASER); damage(d->dmg); }
             else l->kind = 0xFF;
         }
