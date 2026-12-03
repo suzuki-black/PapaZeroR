@@ -551,8 +551,10 @@ static void objs_draw(void)
         mesh = MOD->meshes[o->mesh];
         if (!mesh) continue;
         g_obj_yaw = o->yaw;
-        g_lod_min = o->t == T_PART ? 1 : man_len ? 2 : 0;   /* ボスの部位は常に細部を省く(大きい面が多く、1 面のボスで 10fps まで落ちた)。
-                                                              * 機動の 1.2 秒は敵を矩形で描く(2 面のロールの間の敵の描画が 18ms → 7ms) */
+        /* ボスの部位は常に細部を省く(大きい面が多く、1 面のボスで 10fps まで落ちた)。
+         * 機動の 1.2 秒は敵を矩形で描く(2 面のロールの間の敵の描画が 18ms → 7ms)。矩形が無いもの(大きいもの)と
+         * 近いものは矩形にしない(face.s が LOD 2 にするのと同じ条件。強いると無い矩形を読んで止まった) */
+        g_lod_min = o->t == T_PART ? 1 : !man_len ? 0 : (mesh[4] && ord_z[k] >= NEAR_Z + 32) ? 2 : 1;
         if (o->mesh == M_ROCKET) g_lod_min = 2;   /* 誘導弾はいつも矩形で描く(64×40 では点にしか見えない。カメラのすぐ前を飛ぶので、面で描くと 1 本 2.7ms かかった) */
         if (o->t == T_MYMIS) id = 0xFF;    /* 自分の誘導弾は当たり矩形を作らない(バルカンが手前の誘導弾に当たって壊していた) */
         if (o->t == T_PART && !o->yaw && !o->roll) {
