@@ -53,7 +53,9 @@ void laser_start(u8 owner, u8 kind)
     for (i = 0; i < MAX_LASER; i++, l++) if (l->kind == 0xFF) {
         l->owner = owner; l->kind = kind; l->st = 0; l->t = ldef[kind].charge; l->mhp = ldef[kind].mhp;
         se_play(SE_ALARM);
-        if (!pr_kind && l->t <= ROLL_LEAD) { pr_kind = PR_ROLL; pr_t = l->t; pcm_say(VOICE_ROLL); }   /* 溜めが長いものは obj_step で発射の 1 秒前に */
+        /* 声は溜めの始めに。画面の ROLL! と受付は、溜めが長いものは obj_step で発射の 1 秒前に出す。
+         * 声を鳴らす間は 1 枚が約 1.7 倍重くなるので、声を受付に合わせるとロールの最中に重なってカクついた */
+        if (!pr_kind) { pcm_say(VOICE_ROLL); if (l->t <= ROLL_LEAD) { pr_kind = PR_ROLL; pr_t = l->t; } }
         return;
     }
 }
@@ -331,7 +333,7 @@ void obj_step(u8 dt)
                 /* ROLL! は発射の ROLL_LEAD ティック前に出す(受付のどこで押しても、機動の無敵 80 ティックが発射の瞬間を覆う)。
                  * 前は溜め始めに出していて、溜めの長いレーザー(化学 120・自由電子 180)は、早く押すと無敵が先に切れて当たった。
                  * 台本の ROLL! が出ていれば、それをこのレーザーに合わせ直す */
-                if (!l->st && l->t > ROLL_LEAD && l->t - dt <= ROLL_LEAD && pr_kind <= PR_ROLL) { pr_kind = PR_ROLL; pr_t = ROLL_LEAD; pcm_say(VOICE_ROLL); }
+                if (!l->st && l->t > ROLL_LEAD && l->t - dt <= ROLL_LEAD && pr_kind <= PR_ROLL) { pr_kind = PR_ROLL; pr_t = ROLL_LEAD; }
                 l->t -= dt; continue;
             }
             if (l->st == 0) { l->st = 1; l->t = d->fire; se_play(SE_LASER); damage(d->dmg); }
