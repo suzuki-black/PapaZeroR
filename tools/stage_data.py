@@ -1353,7 +1353,7 @@ def ending():
     f.say(1420, WHO_NARR, '')
     f.ev(1500, F.FE_END)
     s.film = f
-    s.op_base = 0x8E00
+    s.op_base = 0x8E40
     # エンドロール(src/engine/scene.c の ending_run)。映像の場面の字幕と同じ字体で、見出し(役)は水色、名前は白。
     # 1 行 = [色 + 10h][左端の x] 字…(tools/gen_font.py で真ん中にそろえる)。"\x01" = 得点の行、"\x02" = 終わり。出演者の名前は作り話
     W, C, O = 2, 6, 4                                    # 白・水色・橙(src/engine/engine.h の C_)
@@ -1375,6 +1375,7 @@ def ending():
                   ln('- STAFF -', C), '']
                + staff('ORIGINAL CONCEPT', 'suzuki-black') + staff('DIRECTION', 'suzuki-black')
                + staff('PROGRAM', 'Claude Code (Anthropic Claude)') + staff('GRAPHICS', 'Claude Code (Anthropic Claude)')
+               + staff('TITLE ILLUSTRATION', 'Microsoft Copilot')
                + staff('MUSIC', 'Claude Code (Anthropic Claude)') + staff('VOICES', 'Flite (Carnegie Mellon Univ.)')
                + ['', '', ln('THANK YOU FOR PLAYING!', O), '',
                   '\x01' + chr(W | 0x10) + chr((256 - gen_font.advance('000000')) // 2), '',
