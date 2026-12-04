@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-04
+
+面を 8 倍の速さで飛ぶようにした版。敵は波になって出る。作者が openMSX でオープニングからエンディングまで通して遊んで確かめた。
+
 ### Changed
 - 6・7 面(宇宙)に、流れていく塵を足した。地面が無く、星は空に貼り付いていて流れないので、速さが見えなかった(普段の fps は約 3 下がる)。
 - 面を 8 倍の速さで飛ぶようにした(1 面で約 400 km/h)。景色が今までより速く流れる。敵はカメラと一緒に進む世界にいて、
@@ -74,6 +78,7 @@
 - 宇宙の面で高度が「---」にならず、前の面の数字が残っていた。深宇宙の星がロールで回らなかった。
 - ロックしているのに誘導弾が飛ばない敵、照準の札が 1 体にいくつも付く、敵弾が画面の端へ流れて撃ち落とせない、などの遊びにくさ。
 
-[Unreleased]: https://github.com/suzuki-black/PapaZeroR/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/suzuki-black/PapaZeroR/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/suzuki-black/PapaZeroR/releases/tag/v0.2.0
 [0.1.1]: https://github.com/suzuki-black/PapaZeroR/releases/tag/v0.1.1
 [0.1.0]: https://github.com/suzuki-black/PapaZeroR/releases/tag/v0.1.0
