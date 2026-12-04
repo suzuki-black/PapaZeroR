@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-04
+
+### Fixed
+- 宇宙の面(6・7 面)で、高度計が「ALT 9---」になっていた。0.2.0 で高度を 4 桁にしたのに、宇宙の「---」は 3 字のままで、
+  左の 1 字に前の面(成層圏)の数字が残っていた。4 字ぶんを書き直す。
+
 ## [0.2.0] - 2026-12-04
 
 面を 8 倍の速さで飛ぶようにした版。敵は波になって出る。作者が openMSX でオープニングからエンディングまで通して遊んで確かめた。
@@ -78,7 +84,8 @@
 - 宇宙の面で高度が「---」にならず、前の面の数字が残っていた。深宇宙の星がロールで回らなかった。
 - ロックしているのに誘導弾が飛ばない敵、照準の札が 1 体にいくつも付く、敵弾が画面の端へ流れて撃ち落とせない、などの遊びにくさ。
 
-[Unreleased]: https://github.com/suzuki-black/PapaZeroR/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/suzuki-black/PapaZeroR/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/suzuki-black/PapaZeroR/releases/tag/v0.2.1
 [0.2.0]: https://github.com/suzuki-black/PapaZeroR/releases/tag/v0.2.0
 [0.1.1]: https://github.com/suzuki-black/PapaZeroR/releases/tag/v0.1.1
 [0.1.0]: https://github.com/suzuki-black/PapaZeroR/releases/tag/v0.1.0

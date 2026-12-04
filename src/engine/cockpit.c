@@ -219,7 +219,7 @@ void hud_step(void)
             if ((u8)(sh_alt ^ g_alt_show)) {
                 u8 a = sh_alt = g_alt_show;
                 /* 4 桁の m: 面の基準(見出しの alt0) + カメラの高さ × 2 m(1 単位 ≒ 2 m) */
-                if (a == 0xFF) bot_text(21, 28, "---", C_CYAN, C_BLACK);   /* 宇宙 */
+                if (a == 0xFF) bot_text(17, 28, " ---", C_CYAN, C_BLACK);  /* 宇宙。4 桁の左の 1 字も空白で消す */
                 else bot_num(17, 28, MOD->alt0 + a * 2, 4, C_CYAN, C_BLACK);
                 return;
             }
