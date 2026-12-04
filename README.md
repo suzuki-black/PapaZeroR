@@ -4,6 +4,12 @@
   <img src="docs/media/title.png" width="640" alt="PAPA ZERO — title screen">
 </p>
 
+<p align="center">
+  <img src="docs/media/compare_0.1.1_0.2.1.gif" width="640" alt="Stage 1 in v0.1.1 and v0.2.1, side by side"><br>
+  <sub><b>v0.2: now 8× faster.</b> Stage 1, the same seconds of flight in v0.1.1 (left) and v0.2.1 (right).<br>
+  0.2 で 8 倍の速さに。1 面の同じ秒数を、左に 0.1.1、右に 0.2.1 で並べています。</sub>
+</p>
+
 > ⚠️ **Work in progress.** Published for feedback and experimentation.
 > **開発中の作品です。** フィードバックと実験のために公開しています。
 
