@@ -35,6 +35,7 @@ class Mod:
         self.stg = 1 <= n <= 6 or n == 21   # 面: 面のコード(stg.c)を呼ぶ(tools/mkrom.py が見出しに番地を書く)
         self.models = ['FLAK', 'ROCKET', 'SUPPLY', 'MEDIC']
         self.boss = None
+        self.dust, self.dust_color = [], 8      # 宇宙の塵: 64 単位の立方の中の (x, y, z)(0〜63)。まわりに敷き詰めて、飛ぶと手前へ流れる
         self.waves = []                 # 海の白波: 64 単位四方の中の (x, z)(0〜63)。海の面に敷き詰めて、飛ぶと手前へ流れる
         self.wavemode = False           # True: spawn の敵を周回区間の波に組み直す(make_waves)
         self.pend, self.pend_ev = [], []
@@ -340,6 +341,18 @@ def towns():
     over.tbox((0, 12, 0), (60, 1.5, 4), IRON, top=TER2, skip='b'); over.tbox((-14, 6, 0), (2, 12, 2), IRON, detail=True); over.tbox((14, 6, 0), (2, 12, 2), IRON, detail=True)
     return [a, b, a, c, a, b, m, c], over
 
+def space_dust(n, seed):
+    """宇宙の塵: 64 単位の立方に n 個を散らす(決まった並び。真ん中の 8 単位はカメラの通り道なので空ける)"""
+    out, v = [], seed
+    while len(out) < n:
+        v = (v * 1103515245 + 12345) & 0x7FFFFFFF
+        x, y, z = (v >> 4) & 63, (v >> 10) & 63, (v >> 16) & 63
+        if abs(x - 32) < 4 and abs(y - 32) < 4:
+            continue
+        out.append((x, y, z))
+    return out
+
+
 def ahead_alt(s, m, d=0.0):
     """経路の位置 m の高さ + d(高さが変わる面で、敵を経路に合わせて置く)"""
     return s.at(m)[1] + d
@@ -616,6 +629,7 @@ def s6():
     s.sky = sky_stars((4, 3, 0), (11, 14, 1), (18, 6, 0), (26, 2, 0), (33, 9, 0), (40, 1, 1), (3, 17, 0),
                       (50, 5, 0), (58, 12, 0), (46, 16, 0))                         # 軌道: 星(地球より上だけ)
     s.y0 = 60
+    s.dust = space_dust(12, 6)     # 宇宙の塵: 地面が無いので、流れていく塵で速さを見せる
     s.weapon = 6                        # 秘密兵器: 機雷
     sp = 20
     s.segs((104, 0, 0, sp), (32, 15, 0, sp), *lap_segs(sp), (32, -15, 0, sp), (88, 0, 0, sp), *lap_segs(sp),
@@ -667,6 +681,7 @@ def s7():
     s = Mod(21, 'STAGE 7 / DEEP SPACE', SPACE, 'STAGE6', flags=SF_SPACE | SF_DEEP, radio='I CAN SEE YOU!', line='GIVE HER BACK.')
     s.sky = deep_stars()
     s.y0 = 60
+    s.dust = space_dust(12, 7)     # 宇宙の塵: 地面が無いので、流れていく塵で速さを見せる
     s.weapon = 7                        # 秘密兵器: 全部を順に
     s.models += ['MUSTANG', 'MINE', 'ROCKETL']
     sp = 20

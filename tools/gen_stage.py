@@ -100,7 +100,7 @@ def build(mod, ids, nids, out):
         ev += struct.pack('<HBBBBhhh', at, cmd, a0 & 255, a1 & 255, a2 & 255, x, y, z)
     ea = b.add(ev)
     sky = b.add(b'\0')                             # 飾りの無いモジュールも、空のデータを指す(sky_marks が 0 を確かめずにすむ)
-    if mod.sky or mod.waves:
+    if mod.sky or mod.waves or mod.dust:
         # 空の飾り(src/engine/game.c の sky_marks)。(色, 方位, 仰角, 長さ) の方位・仰角は 256 で 1 周、長さ 0 = 星
         d = bytearray()
         sk = list(mod.sky)
@@ -111,6 +111,9 @@ def build(mod, ids, nids, out):
                 k += 1
             d += bytes([k, col]) + bytes(v & 255 for _, az, el, n in sk[:k] for v in (az, el, n))
             sk = sk[k:]
+        for i in range(0, len(mod.dust), 80):           # 宇宙の塵(C0h を立てた組): (y, x, z)。src/engine/game.c の sky_marks が y を先に読む
+            w = mod.dust[i:i + 80]
+            d += bytes([len(w), mod.dust_color | 0xC0]) + bytes(v for x, y, z in w for v in (y, x, z))
         for i in range(0, len(mod.waves), 120):         # 海の白波(80h を立てた組): (x, z) は 64 単位四方の中の位置
             w = mod.waves[i:i + 120]
             d += bytes([len(w), 11 | 0x80]) + bytes(v for pt in w for v in pt)   # 11 = src/engine/engine.h の C_GND1

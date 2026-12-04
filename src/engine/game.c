@@ -301,7 +301,10 @@ static void sky_marks(void)
         g_rw = (g >> 7) + 1;                  /* 白波は 2 ブロック、ほかは 1 */
         for (; n; n--) {
             if (g & 0x80) {
-                pt_cam(cam_x + (i16)((((((u16)p[0] << 8) - cam_x) & 0x3FFF) - 0x2000)), 0, cam_z + (i16)((((u16)p[1] << 8) - cam_z) & 0x3FFF), &c);
+                /* 40h も立った組は宇宙の塵: { x, y, z }。高さもカメラのまわり ±32 単位に繰り返して並べる(宇宙の面で速さが見えるように) */
+                i16 y = 0;
+                if (g & 0x40) { y = cam_y + (i16)((((((u16)p[0] << 8) - cam_y) & 0x3FFF) - 0x2000)); p++; }
+                pt_cam(cam_x + (i16)((((((u16)p[0] << 8) - cam_x) & 0x3FFF) - 0x2000)), y, cam_z + (i16)((((u16)p[1] << 8) - cam_z) & 0x3FFF), &c);
                 p += 2;
                 if (!pt_screen(&c, &sx, &sy) || (u16)sx >= 1024 || (u16)sy >= 1024) continue;
                 sm_fx = sx << 4; sm_fy = sy << 4; k = 1;
