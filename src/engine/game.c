@@ -183,7 +183,9 @@ static void script_step(void)
             if (boss_on || alive) {
                 if (!loop_b) {
                     const Sect *q = MOD->sect;
-                    loop_b = e->at + 2; loop_len = loop_b - (u16)e->x;
+                    /* 周回の命令は区間の終わりの 16 単位手前(stage_data.py の LOOP_AHEAD)。1 フレームで
+                     * 16 単位より進まないので、敵が居なくなったかを、戻る前に必ず 1 度は見る */
+                    loop_b = e->at + 16; loop_len = loop_b - (u16)e->x;
                     loop_dx = q[e->x >> 3].x - q[loop_b >> 3].x;
                     loop_dz = q[e->x >> 3].z - q[loop_b >> 3].z;
                 }

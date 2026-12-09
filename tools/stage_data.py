@@ -147,10 +147,10 @@ class Mod:
             self.wave(n, 1, foes[self.wave_cap:])
             return
         """周回区間 n の w 番目の波(TrolleyHomeRun の周回する戦闘区間と同じ考え)。foes = [(種類, 先の距離, 横, 高さ, 型, ヨー)]。
-        0 番目は区間に入る少し前に出す。1 番目からは前の波を倒しきって区間の終わりに来たときに出し、
+        0 番目は区間に入る少し前に出す。1 番目からは前の波を倒しきって区間の終わり(の LOOP_AHEAD 手前)に来たときに出し、
         区間の先へまっすぐ延ばした位置に置く(周回で区間の初めへ戻るとき、物体も同じだけずれる)。各波の後に周回の命令"""
         a = self.circles[n]
-        end = a + LAP_LEN - 2
+        end = a + LAP_LEN - LOOP_AHEAD
         trig = a - 8 if w == 0 else end
         px, py, pz, yaw, _ = self._p[a // 2]
         for cmd, e1, e2 in extra:                 # 字幕・機動の指示は、波と一緒に出す
@@ -169,7 +169,7 @@ class Mod:
     def lap(self, n):
         """n 番目の周回区間(まっすぐ LAP_LEN 単位)に、敵が残っていれば初めへ戻る命令を置く"""
         a = self.circles[n]
-        self.ev(a + LAP_LEN - 2, EV_LOOP, x=a)
+        self.ev(a + LAP_LEN - LOOP_AHEAD, EV_LOOP, x=a)
 
     def setboss(self, at, mov, dist, parts, pos=(0, 0, 0)):
         for p in parts:
@@ -254,6 +254,10 @@ LAP = 'LAP'
 # 敵は game_ai.c の obj_step で、カメラの 7/8 で一緒に進む世界にいるので、敵から見た速さは元のまま)。game_ai.c の >> 3 と合わせる
 SPD_K = 8
 LAP_LEN = 128
+# 周回の命令(EV_LOOP)を区間の終わりのどれだけ手前に置くか。エンジン(game.c の script_step)は、この命令から
+# LOOP_AHEAD 単位先で区間の初めへ戻る。8 倍の速さでは 1 フレームに 4〜14 単位進むので、前の 2 単位では
+# 敵が居なくなったかを見る前に戻ってしまい、敵の居ない周回が何周も続いた。game.c の loop_b = e->at + 16 と合わせる
+LOOP_AHEAD = 16
 
 
 def lap_segs(spd):
