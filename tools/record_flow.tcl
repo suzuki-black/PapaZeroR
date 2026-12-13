@@ -5,6 +5,9 @@
 #   タイトルを 12 秒見せて始め、エンドロールの後はタイトルへ戻して数秒見せて終える。
 #   任意: PZ_STAGE=<始める面> PZ_ONLY=1(その面だけ録って終える) PZ_SKIPOP=1(オープニングを飛ばす。試し撮り用)
 #         PZ_REC=0(録画しない) PZ_MAX=<秒>(上限。既定 2400)
+#         PZ_GOD=0(無敵にしない。既定 1) PZ_BOOT=1(MSX の起動画面から録る)
+#   無敵なし(PZ_GOD=0)では、1・2 面のボスの秘密兵器を受けて 2 面で力尽きる。無敵なしの通しは showcase/(TurboRShowcase)で、
+#   被弾したら巻き戻して撮る。
 #
 # 魅せる自動プレイは ROM には足さず(ROM の空きが無い)、このスクリプトが人と同じくキーボードを押す。
 # g_auto は 0 のまま(人の操作)なので、照準は aim_step の加速(2→4→6 ドット)で動き、誘導弾は M キーの押し始めで撃つ。
@@ -19,6 +22,8 @@ set ::skipop [envd PZ_SKIPOP 0]
 set ::rec   [envd PZ_REC 1]
 set ::max   [envd PZ_MAX 2400]
 set ::dbg   [envd PZ_DBG 0]
+set ::god   [envd PZ_GOD 1]
+set ::boot  [envd PZ_BOOT 0]
 set ::f [open $out/record.txt w]
 set fh [open $::env(PZ_NOI) r]
 foreach line [split [read $fh] "\n"] { if {[regexp {^DEF (\S+) 0x([0-9A-Fa-f]+)} $line -> n h]} { set ::s($n) 0x$h } }
@@ -65,7 +70,7 @@ proc on_damage {} {
 # ---- 魅せる自動プレイ ----
 # 2 段に分ける。
 #   plan: 1 枚ごと(present の転送 vdp_xfer の入口。描画の途中の hits は書きかけ)に、狙う相手・撃ってよいか・誘導弾・機動を決める。
-#   ctl : 毎フレーム(1/60 秒、after frame)に、照準を狙う所へ動かすキーと、撃つキーを押す。
+#   ctl : 毎フレーム(1/60 秒、after time。after frame は renderer none では来ない)に、照準を狙う所へ動かすキーと、撃つキーを押す。
 # 描画は 15〜30fps なので、キーを 1 枚ごとにしか変えないと、照準の加速(1 ティック 6 ドット)で行き過ぎて揺れた。
 proc tick16 {} { m16 _g_tick }
 proc tdiff {a b} { expr {($a - $b) & 0xFFFF} }
@@ -207,7 +212,7 @@ proc plan {} {
 }
 
 proc ctl {} {
-  after frame ctl
+  after time 0.016666 ctl
   if {!$::P(on) || [m8 _g_scene] != 1} { keys 0 0; set ::hold 0; set ::mq 0; set ::man 0; return }
   set ax [m16 _aim_x]; set ay [m16 _aim_y]
   # ---- 照準 ----
@@ -300,13 +305,22 @@ proc finish {why} {
 }
 proc begin {} {
   debug write memory [expr {$::s(_g_cfg)+2}] $::stage
-  debug write memory [expr {$::s(_g_cfg)+1}] 1
+  debug write memory [expr {$::s(_g_cfg)+1}] $::god
   debug set_bp $::s(_damage) {} on_damage
-  set ::t0 [machine_info time]
-  if {$::rec} { record start $::env(PZ_OUT)/fullplay.avi }
+  if {!$::boot} {
+    set ::t0 [machine_info time]
+    if {$::rec} { record start $::env(PZ_OUT)/fullplay.avi }
+  }
   log "CHAPTER title"
   # タイトルは 12 秒ほど見せる(曲を少し聴かせる)。デモ(30 秒放置)と計器盤の説明には入らない
-  after time 12 { tap; set ::started 1; mon; debug set_bp $::s(_vdp_xfer) {} plan; after frame ctl }
+  after time 12 { tap; set ::started 1; mon; debug set_bp $::s(_vdp_xfer) {} plan; after time 0.016666 ctl }
 }
 set throttle off
+# ★レンダラが動き出す前の record start は失敗するので、効くまでくり返す
+proc rec_start {} { if {[catch {record start $::env(PZ_OUT)/fullplay.avi}]} { after time 0.05 rec_start } }
+if {$::boot} {
+  # MSX の起動画面から録る(ロゴとメモリの表示の後、約 7 秒でタイトル)
+  if {$::rec} { after time 0.05 rec_start }
+  log "CHAPTER boot"
+}
 after time 7 begin
