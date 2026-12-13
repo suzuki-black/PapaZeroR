@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-13
+
 ### Changed
 - 当たった後の無敵を 0.2 秒から 0.8 秒にした。ボスの秘密兵器の爆弾(13 発を約 1.7 秒で降らせる)を落とせないと、
   1 回でライフ 7 前後が消えていた(7 面のボスは 6 種の秘密兵器を順に撃つので、無敵なしでは越えにくかった)。
@@ -101,7 +103,8 @@
 - 宇宙の面で高度が「---」にならず、前の面の数字が残っていた。深宇宙の星がロールで回らなかった。
 - ロックしているのに誘導弾が飛ばない敵、照準の札が 1 体にいくつも付く、敵弾が画面の端へ流れて撃ち落とせない、などの遊びにくさ。
 
-[Unreleased]: https://github.com/suzuki-black/PapaZeroR/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/suzuki-black/PapaZeroR/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/suzuki-black/PapaZeroR/releases/tag/v0.2.2
 [0.2.1]: https://github.com/suzuki-black/PapaZeroR/releases/tag/v0.2.1
 [0.2.0]: https://github.com/suzuki-black/PapaZeroR/releases/tag/v0.2.0
 [0.1.1]: https://github.com/suzuki-black/PapaZeroR/releases/tag/v0.1.1
