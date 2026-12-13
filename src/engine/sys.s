@@ -65,6 +65,12 @@ P0_SEG	= 4			; ページ0に使うマッパーのセグメント(0-3 は起動�
 skip:
 	.endm
 
+; P0_TO_RAM を呼ぶ形(A・B・F を壊す)。常駐部の空きが無いので、常駐部ではマクロを 1 つにまとめて呼ぶ(常駐ローダーの rl_blob は位置に依存しないので展開のまま)
+	.area	_CODE
+p0_to_ram:
+	P0_TO_RAM
+	ret
+
 ; ページ0を BIOS に戻す。基本スロットのレジスタだけ戻せばよい
 ;   (BIOS 側の拡張スロットのレジスタは触っていない。実機の BIOS はスロット 0-0)
 	.macro	P0_TO_BIOS
@@ -277,7 +283,7 @@ _sys_page0_ram::
 	ld	(P0_BIOS), a
 	ld	a, #P0_SEG
 	out	(0xFC), a		; ページ0のセグメント(RAM スロットに切り替えたときに効く)
-	P0_TO_RAM
+	call	p0_to_ram
 	ld	a, #0xC3		; 0x0038: JP isr0
 	ld	(0x0038), a
 	ld	hl, #isr0
@@ -928,7 +934,7 @@ _sys_z80x_init::
 	P0_TO_BIOS
 	ld	a, (MSXVER)
 	ld	c, a
-	P0_TO_RAM
+	call	p0_to_ram
 	ei
 	xor	a, a
 	ld	b, a
@@ -941,16 +947,38 @@ _sys_z80x_init::
 	ld	(_g_z80x), a
 	ret
 
-; IE0 を止める / 戻す(割り込みを止めた状態で呼ぶ)。声を鳴らしている間(pcm.s)は CPU を切り替えないので、ここには来ない
+; IE0 を止める / 戻す(割り込みを止めた状態で呼ぶ)。声を鳴らしている間(pcm.s)は CPU を切り替えないので、ここには来ない。
+;   分割画面の上の画面(split_phase = 0。次は分割線の走査線割込み)では IE1 も止める。CHGCPU は最後に割込みを許すので、
+;   その間に分割線を過ぎると BIOS の割込み処理(ページ0が BIOS)が走査線割込みを受ける。BIOS は S#1 を読まないので FH が
+;   落ちず、割込みが入り続けて本体に戻れず、毎フレームの割込みが重なってスタックが C000〜F37F を埋めた(6 面などで固まった)。
+;   止めている間に分割線を過ぎたら、IE1 を戻したときに自前の割込み処理(isr0)が遅れて下の画面へ切り替える
 z80x_ie_off:
+	xor	a, a			; R#0 = R0_TOP から IE1 を除いた値
+	call	z80x_r0
 	ld	a, (_g_r1_cur)
 	and	a, #0xDF
 	jr	z80x_r1
 z80x_ie_on:
+	ld	a, #R0_TOP
+	call	z80x_r0
 	ld	a, (_g_r1_cur)
 z80x_r1:
 	out	(0x99), a
 	ld	a, #0x81
+	out	(0x99), a
+	ret
+; 分割画面の上の画面のときだけ R#0 = A
+z80x_r0:
+	ld	c, a
+	ld	a, (split_phase)
+	or	a, a
+	ret	nz
+	ld	a, (_g_split)
+	or	a, a
+	ret	z
+	ld	a, c
+	out	(0x99), a
+	ld	a, #0x80
 	out	(0x99), a
 	ret
 
@@ -963,7 +991,7 @@ z80x_switch:
 	pop	af
 	call	CHGCPU
 	di
-	P0_TO_RAM
+	call	p0_to_ram
 	call	z80x_ie_on
 	ei
 	ret
