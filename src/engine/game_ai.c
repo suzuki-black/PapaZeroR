@@ -38,7 +38,9 @@ void damage(u8 n)
     flash_palette();
     se_play(SE_DAMAGE);
     g_shake = 10;
-    inv_t = 12;
+    /* 当たった後の無敵: 0.8 秒。前は 0.2 秒で、ボスの秘密兵器の爆弾(13 発を約 1.7 秒)を落とせないと 1 回でライフ 7 前後が消えた。
+     * 0.8 秒なら爆弾 1 回で 2〜3、2 面の誘導弾 8 発で 2 発(ライフ 4)まで */
+    inv_t = 48;
 }
 
 void laser_start(u8 owner, u8 kind)
