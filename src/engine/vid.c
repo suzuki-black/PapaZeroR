@@ -142,7 +142,7 @@ void op_hook(u16 t)
     g_spr_live = 0;
     memcpy((void *)VP_ADDR, (const void *)VP_SRC, VP_LEN);
     font_load();
-    clear(BAND + 4, 44);
+    clear(BAND + 4, 48);               /* 帯の下の端(211)まで。飛ばしたオープニングの「SPACE: SKIP」の下の段が 208 に残る */
     if (!g_mod) line("SPACE: SKIP", 92, BAND + 40, C_WHITE, 0);
     vp_start();
     for (i = 0; i < VID_FRAMES; i++, at += VID_TPF, p ^= 1) {
