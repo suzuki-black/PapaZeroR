@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [0.3.1] - 2027-01-01
+
+映像の場面の下の端に出ていたゴミを直した版。
+
 ### Fixed
 
 - オープニングをスペースで飛ばすと、次の映像の場面の一番下に「SPACE: SKIP」の文字の下の段が残っていたのを直した。
@@ -120,7 +124,8 @@
 - 宇宙の面で高度が「---」にならず、前の面の数字が残っていた。深宇宙の星がロールで回らなかった。
 - ロックしているのに誘導弾が飛ばない敵、照準の札が 1 体にいくつも付く、敵弾が画面の端へ流れて撃ち落とせない、などの遊びにくさ。
 
-[Unreleased]: https://github.com/suzuki-black/PapaZeroR/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/suzuki-black/PapaZeroR/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/suzuki-black/PapaZeroR/releases/tag/v0.3.1
 [0.3.0]: https://github.com/suzuki-black/PapaZeroR/releases/tag/v0.3.0
 [0.2.2]: https://github.com/suzuki-black/PapaZeroR/releases/tag/v0.2.2
 [0.2.1]: https://github.com/suzuki-black/PapaZeroR/releases/tag/v0.2.1
