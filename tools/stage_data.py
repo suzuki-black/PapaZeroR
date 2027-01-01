@@ -812,6 +812,7 @@ class Film:
                     raise SystemExit('Film: %s のキー %d → %d で 120 単位以上動く。間にキーを足す' % (what, keys[i][0], keys[i + 1][0]))
         check(self.cam, 'カメラ')
         out = ['/* tools/stage_data.py の opening() が生成。src/engine/op.c が読む */']
+        out.append('#ifndef FILM_EV_ONLY                     /* 作り置きの映像(vid.c)は、声・字幕・効果音の出来事だけを使う */')
         out.append('#define N_CAMK %d' % len(self.cam))
         out.append('static const Key cam_k[] = {' + ','.join(key(k, False) for k in self.cam) + '};')
         flat, idx = [], [0]
@@ -824,6 +825,7 @@ class Film:
         out.append('#define N_ACT %d' % len(self.acts))
         out.append('static const Key act_k[] = {' + ','.join(key(k, True) for k in flat) + '};')
         out.append('static const u8 act_i[] = {' + ','.join(map(str, idx)) + '};')
+        out.append('#endif')
         spr = ''
         if self.sprites:
             import film_spr

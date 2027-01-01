@@ -3,6 +3,7 @@
 #
 #  make          ASCII8 メガロム build/PapaZero.rom(WebMSX 用に "PapaZero [ASCII8].rom" も)
 #  make fpsrom   計測用 ROM(fps 表示)
+#  make VIDEO=0 BUILD=build/poly   映像の場面を、作り置きの映像でなくその場の多角形で描く版(ROM は 512KB)
 # ============================================================================
 .DELETE_ON_ERROR:
 .SECONDARY:
@@ -11,6 +12,7 @@ CC = sdcc
 AS = sdasz80
 PYTHON = python3
 BUILD ?= build
+VIDEO ?= 1
 BOOT = src/boot
 ENG = src/engine
 TOOLS = tools
@@ -109,6 +111,28 @@ $(BUILD)/ressyms.rel: $(BUILD)/ressyms.s
 # コードは同じ op.c で、台本 filmN.h だけが違う
 $(BUILD)/op%.rel: $(ENG)/op.c $(HDRS) $(BUILD)/film%.h | $(BUILD)
 	$(CC) $(CFLAGS) --opt-code-size -DFILM_H='"film$*.h"' $(if $(filter 7,$*),-DENDING_ROLL) -c -o $@ $<
+# 作り置きの映像: VIDS の場面の演出を vid.c + vidp.s に替え、ROM を 1MB にする(make VIDEO=0 なら op.c のまま 512KB)。
+# 映像データ data/film/*.vid は tools/film_make.sh で作る(numpy が要り、時間もかかるので、make からは作らない)
+ifeq ($(VIDEO),1)
+VIDS ?= 0 7 15 16 17 18 19 20
+VIDNAME0 = opening
+VIDNAME7 = ending
+VIDNAME15 = seam1
+VIDNAME16 = seam2
+VIDNAME17 = seam3
+VIDNAME18 = seam4
+VIDNAME19 = seam5
+VIDNAME20 = seam6
+VID = $(foreach n,$(VIDS),data/film/$(VIDNAME$(n)).vid)
+VIDARG = $(foreach n,$(VIDS),$(n):data/film/$(VIDNAME$(n)).vid)
+define VIDRULE
+$(BUILD)/op$(1).rel: $(ENG)/vid.c $(HDRS) $(BUILD)/film$(1).h data/film/$(VIDNAME$(1)).h | $(BUILD)
+	$(CC) $(CFLAGS) --opt-code-size -DFILM_H='"film$(1).h"' -DVID_H='"data/film/$(VIDNAME$(1)).h"' -I. $(if $(filter 7,$(1)),-DENDING_ROLL) -c -o $$@ $$<
+$(BUILD)/op$(1).ihx: $(BUILD)/op$(1).rel $(BUILD)/vidp.rel $(BUILD)/ressyms.rel $(BUILD)/stgsyms.rel
+	$(CC) $(MODFLAGS) --code-loc $(OP$(1)_BASE) -Wl-b_VIDP=0xC800 -o $$@ $$^
+endef
+$(foreach n,$(VIDS),$(eval $(call VIDRULE,$(n))))
+endif
 $(BUILD)/op%.ihx: $(BUILD)/op%.rel $(BUILD)/ressyms.rel $(BUILD)/stgsyms.rel
 	$(CC) $(MODFLAGS) --code-loc $(OP$*_BASE) -o $@ $^
 $(BUILD)/op22.rel: $(ENG)/guide.c $(HDRS) | $(BUILD)
@@ -121,7 +145,7 @@ $(BUILD)/op22.ihx: $(BUILD)/op22.rel $(BUILD)/sndtest.rel $(BUILD)/ressyms.rel $
 	$(CC) $(MODFLAGS) --code-loc $(OP22_BASE) -o $@ $^
 # 映像の場面から呼ぶ面のコードの関数(字幕の film_say)の番地
 $(BUILD)/stgsyms.s: $(BUILD)/stg.ihx $(TOOLS)/ressyms.py
-	$(PYTHON) $(TOOLS)/ressyms.py $(BUILD)/stg.noi $@ _film_say
+	$(PYTHON) $(TOOLS)/ressyms.py $(BUILD)/stg.noi $@ _film_say$(if $(filter 1,$(VIDEO)), _lb_at)
 $(BUILD)/stgsyms.rel: $(BUILD)/stgsyms.s
 	$(AS) -l -o $@ $<
 
@@ -140,10 +164,10 @@ $(BUILD)/stg.ihx: $(BUILD)/stgjt.rel $(BUILD)/stg.rel $(BUILD)/stgb.rel $(BUILD)
 	$(CC) $(MODFLAGS) -Wl-b_STGJT=$(STG_A) --code-loc 0xD706 -Wl-b_STGB=$(STG_B) -o $@ $^   # 先頭 6 バイトは飛び先の表(stgjt.s)
 
 OPS = $(patsubst %,$(BUILD)/op%.ihx,$(FILMS)) $(BUILD)/op22.ihx $(BUILD)/stg.ihx
-$(ROM): $(BUILD)/boot.ihx $(BUILD)/engine.ihx $(BUILD)/sndmod.ihx $(MODS) $(BUILD)/songs.bin $(BUILD)/cockpit.bin $(BUILD)/title.bin src/sound/voicemod.bin $(OPS)
+$(ROM): $(BUILD)/boot.ihx $(BUILD)/engine.ihx $(BUILD)/sndmod.ihx $(MODS) $(BUILD)/songs.bin $(BUILD)/cockpit.bin $(BUILD)/title.bin src/sound/voicemod.bin $(OPS) $(VID)
 	$(PYTHON) $(TOOLS)/mkrom.py $(BUILD)/boot.ihx $(BUILD)/engine.ihx $(BUILD)/engine.noi $@ $(MODS) \
 	  $(BUILD)/sndmod.ihx $(BUILD)/sndmod.noi $(BUILD)/songs.bin src/sound/voicemod.bin $(BUILD)/cockpit.bin $(BUILD)/title.bin \
-	  $(OPS)
+	  $(OPS) $(VIDARG)
 	cp $@ "$(BUILD)/$(ROMNAME) [ASCII8].rom"
 
 fpsrom:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ASCII8 メガロム(512KB = 8KB × 64 バンク)を組み立てる。
+"""ASCII8 メガロム(8KB × 128 バンク = 1MB。映像データを渡さなければ 64 バンク = 512KB)を組み立てる。
 
   mkrom.py boot.ihx engine.ihx engine.noi out.rom modN.bin × 8 snd.ihx snd.noi songs.bin voicemod.bin cockpit.bin title.bin
 
@@ -59,10 +59,15 @@ def read_noi(path):
     return syms
 
 
+VID_BANK, VIDP_BASE, VIDP_OFS, VID_FONT = 51, 0xC800, 0x2000, 0x9B80   # 作り置きの映像: データの始まりのバンク、再生のコードを動かす番地と、モジュールの中の置き場、字体を写す所(vid.c と同じ値)
+
+
 def main(boot_ihx, eng_ihx, eng_noi, out_path, *args):
     # modN.bin(モジュール N。ROM のバンク MOD_BANK0 + 2N〜)、opN.ihx(モジュール N の後ろに重ねる演出のコード)と、決まった順のファイル
     mods = {int(re.search(r'mod(\d+)\.bin$', a).group(1)): a for a in args if re.search(r'mod\d+\.bin$', a)}
     ops = {int(re.search(r'op(\d+)\.ihx$', a).group(1)): a for a in args if re.search(r'op\d+\.ihx$', a)}
+    vids = {int(a.split(':')[0]): a.split(':')[1] for a in args if a.endswith('.vid')}      # 「モジュール:ファイル」
+    args = [a for a in args if not a.endswith('.vid')]
     stg_ihx = [a for a in args if a.endswith('stg.ihx')][0]
     snd_ihx, snd_noi, songs_bin, voice_bin, cockpit_bin, title_bin = [a for a in args if a not in mods.values() and a not in ops.values() and a != stg_ihx]
     stg = read_ihx(stg_ihx)
@@ -72,7 +77,18 @@ def main(boot_ihx, eng_ihx, eng_noi, out_path, *args):
             sys.exit('mkrom: 面のコードが置き場所を超えた: 0x%04X' % a)
     if read_noi(stg_ihx[:-4] + '.noi').get('l__DATA', 0):
         sys.exit('mkrom: 面のコードに変数がある(持たない作り)')
-    rom = bytearray(b'\xFF' * (ROM_BANKS * BANK))
+    rom = bytearray(b'\xFF' * (ROM_BANKS * (2 if vids else 1) * BANK))
+    if vids:
+        at, vid_at = VID_BANK * BANK, {}                 # 場面ごとに 1KB の境目から置く
+        for n, f in sorted(vids.items()):
+            v = open(f, 'rb').read()
+            if len(v) > 240 * 1024 or at + len(v) > len(rom):
+                sys.exit('mkrom: 映像データ %s が 1MB の ROM に収まらない' % f)
+            rom[at:at + len(v)] = v
+            vid_at[n] = at
+            print('mkrom: 映像データ %s %d B' % (f, len(v)))
+            at += (len(v) + 1023) & ~1023
+        print('mkrom: 映像データの後ろの空き %d B(ROM 1MB)' % (len(rom) - at))
     boot = read_ihx(boot_ihx)
     if min(boot) < 0x4000 or max(boot) >= 0x6000:
         sys.exit('mkrom: ローダーが bank0 に収まっていない')
@@ -107,7 +123,7 @@ def main(boot_ihx, eng_ihx, eng_noi, out_path, *args):
     # 映像の場面の演出(op.c): モジュールの中身の後ろ、HICODE の手前に重ね、見出しに入口の番地を書く
     opimg = {}
     for n, ihx in ops.items():
-        op = read_ihx(ihx)
+        op = {a - VIDP_BASE + 0x8000 + VIDP_OFS if a >= VIDP_BASE else a: b for a, b in read_ihx(ihx).items()}
         osyms = read_noi(ihx[:-4] + '.noi')
         if min(op) < 0x8000 or max(op) >= HICODE_BASE:
             sys.exit('mkrom: モジュール %d の演出が 0x%04X-0x%04X で、0x%04X を超えた' % (n, min(op), max(op), HICODE_BASE))
@@ -126,6 +142,11 @@ def main(boot_ihx, eng_ihx, eng_noi, out_path, *args):
                 sys.exit('mkrom: モジュール %d の演出がモジュールの中身に重なった' % i)
             for a, b in op.items():
                 d[a - 0x8000] = b
+            if i in vids:
+                if any(VID_FONT <= a < 0x8000 + VIDP_OFS for a in op) or any(d[VID_FONT - 0x8000:VIDP_OFS]):
+                    sys.exit('mkrom: モジュール %d の、字幕の字体を写す所(0x%04X〜)が空いていない' % (i, VID_FONT))
+                b, k = vid_at[i] // BANK, vid_at[i] % BANK >> 10
+                d[VIDP_OFS:VIDP_OFS + 4] = bytes([b, k, 0, 0x80 + (k << 2)])      # vidp.s の v_bank・v_wr・v_rd
             d[HOOK_OFS:HOOK_OFS + 2] = hook.to_bytes(2, 'little')
             print('mkrom: モジュール %d の演出 %d B(0x%04X-0x%04X)' % (i, len(op), min(op), max(op)))
         if MOD_BANK0 + 2 * i + 2 > SND_BANK and MOD_BANK0 + 2 * i < TITLE_BANK + 8:

@@ -355,6 +355,7 @@ split_to_bot::
 	out	(0x99), a
 	ld	a, #0x81
 	out	(0x99), a
+_sp_bot	== .				; 映像の再生(vidp.s)が、映像の間だけ書き換える所
 	VREG	#R0_BOT, 0
 	ld	a, (_g_r2_bot)
 	out	(0x99), a
@@ -379,6 +380,7 @@ split_to_bot::
 	ret
 ; 上のモードへ。垂直帰線の中なので順番は問わない
 split_to_top::
+_sp_top::				; 同上
 	ld	a, (_g_r18_top)
 	out	(0x99), a
 	ld	a, #0x80 + 18
@@ -629,6 +631,7 @@ spr_swap:
 	ret
 ; 止める・戻るときの音: PSG の ch C で短く 2 音(ド → ソ)。音のドライバは止まっているので直に鳴らす
 ;   (ミキサーは戻ればドライバが毎ティック書き直す)
+_pause_beep == .
 pause_beep:
 	ld	hl, #(0xBB << 8) | 7	; ミキサー: ch C の音だけ(bit7 = ポート B は出力のまま)
 	call	psg_hl
@@ -669,6 +672,7 @@ wait_flip:
 	call	_wait_tick
 	jr	wait_flip
 ; B = 1 なら F1 を押すまで、0 なら離すまで待つ(一時停止の間は g_tick が進まないので、割り込みごとに見る)
+_f1_until == .
 f1_until:
 	di
 	in	a, (0xAA)

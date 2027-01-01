@@ -149,7 +149,8 @@ _xf_busy::	.ds	1	; 1 = 書き出したコードで送っている
 _xf_hit::	.ds	1	; 1 = 送っている間に下のモードへ切り替えた(割込みの出口で xf_fixup が書き込み先を付け直す)
 xf_page:	.ds	1
 xf_seg:		.ds	1
-xf_delta:	.ds	1	; 描画バッファの番地の上位 + これ = VRAM の書き込み先の上位(0x40 = 書き込み)
+xf_delta:
+_xf_dl::	.ds	1	; 描画バッファの番地の上位 + これ = VRAM の書き込み先の上位(0x40 = 書き込み)
 	.area	_CODE
 
 ; void xfer_invalidate(void) — 写しを捨てる(VRAM のパターンジェネレータを vdp_xfer 以外で書き換えたとき)

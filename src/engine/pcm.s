@@ -47,7 +47,8 @@ pcm_left::	.ds	2	; 残りのサンプル数
 pcm_dline::	.ds	2	; 次のサンプルの行(9.7)
 pcm_due::	.ds	2	; いま出したサンプルの予定の時刻
 pcm_cur::	.ds	2	; 遅れて入ったときの、今の行
-pcm_arm::	.ds	1	; 張った行
+pcm_arm::
+_pcm_armv::	.ds	1	; 張った行
 pcm_kind::	.ds	1	; 0 = サンプルの行を張った / 1 = 合図の行を張った
 pcm_first::	.ds	1	; 1 = 鳴らし始めの最初のサンプル(予定の時刻と行の基準をそこで取る。以降のフレームは合図で出す)
 pcm_t0::	.ds	2	; 合図の時刻
@@ -175,6 +176,7 @@ pcm_leave:
 	ld	a, (_g_split)		; 分割画面のときは IE1 を残し、R#19 を分割線に戻す
 	or	a, a
 	jr	z, 1$
+_pcm_sl	== .				; 映像の再生(vidp.s)が値を書き換える所
 	ld	a, #SPLIT_LINE
 	out	(0x99), a
 	ld	a, #0x80 + 19
@@ -329,6 +331,7 @@ pcm_set:
 	cp	a, #TICKLINE + 1
 	jr	nc, pcm_set_tick
 	call	pcm_cross		; 分割線をまたぐ行なら、分割線の時刻に下のモードへ切り替えてから張る
+_pcm_p1	== .				; 映像の再生(vidp.s)が、映像の間だけ書き換える所
 	ld	(pcm_arm), a
 	out	(0x99), a
 	ld	a, #0x80 + 19
@@ -340,6 +343,7 @@ pcm_set:
 ; 合図の行(234)を張る
 pcm_set_tick:
 	call	pcm_tick_line		; 分割がまだなら済ませるか、先に分割線を張る(A = 合図か分割線)
+_pcm_p2	== .				; 同上
 	ld	(pcm_arm), a
 	out	(0x99), a
 	cp	a, #TICKLINE
