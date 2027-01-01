@@ -4,6 +4,18 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2027-01-01
+
+映像の場面(オープニング・面の間の 6 つ・エンディング)をすべて描き直した版。ROM は 512KB から 1MB になった。ゲームの面は 0.2.2 と同じ。
+
+### Changed
+- 映像の場面を、その場で描く多角形から、前もって描いた絵を ROM から流す映像に替えた。画面は SCREEN 3 のまま。
+  半ブロックずらした 2 枚を毎フレーム入れ替えて、128 × 80 の細かさと混ざった色に見せる。1 秒 15 枚、パレットはカットごとに 16 色。
+  曲・声・字幕の時刻と、F1 の一時停止、オープニングをスペースで飛ばす操作は変わらない。
+- 零戦・誘拐犯の機体・人物・ロケットの色を全場面でそろえた。零戦はタイトルの絵と同じ灰がかったカーキ。
+- オープニングの操縦席を、ゲーム中の計器盤と同じデジタルの計器にした。
+- ROM が 1MB(ASCII8)になった。RAM は 256KB のまま動く。
+
 ## [0.2.2] - 2026-12-13
 
 ### Changed
@@ -103,7 +115,8 @@
 - 宇宙の面で高度が「---」にならず、前の面の数字が残っていた。深宇宙の星がロールで回らなかった。
 - ロックしているのに誘導弾が飛ばない敵、照準の札が 1 体にいくつも付く、敵弾が画面の端へ流れて撃ち落とせない、などの遊びにくさ。
 
-[Unreleased]: https://github.com/suzuki-black/PapaZeroR/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/suzuki-black/PapaZeroR/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/suzuki-black/PapaZeroR/releases/tag/v0.3.0
 [0.2.2]: https://github.com/suzuki-black/PapaZeroR/releases/tag/v0.2.2
 [0.2.1]: https://github.com/suzuki-black/PapaZeroR/releases/tag/v0.2.1
 [0.2.0]: https://github.com/suzuki-black/PapaZeroR/releases/tag/v0.2.0

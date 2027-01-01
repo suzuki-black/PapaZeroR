@@ -5,6 +5,12 @@
 </p>
 
 <p align="center">
+  <img src="docs/media/compare_0.2.2_0.3.0.gif" width="640" alt="The films in v0.2.2 and v0.3.0, side by side"><br>
+  <sub><b>v0.3: every cutscene redrawn.</b> The same scenes in v0.2.2 (left) and v0.3.0 (right), still in SCREEN 3.<br>
+  0.3 で、映像の場面をすべて描き直しました。同じ場面を、左に 0.2.2、右に 0.3.0 で並べています。どちらも SCREEN 3 です。</sub>
+</p>
+
+<p align="center">
   <img src="docs/media/compare_0.1.1_0.2.1.gif" width="640" alt="Stage 1 in v0.1.1 and v0.2.1, side by side"><br>
   <sub><b>v0.2: now 8× faster.</b> Stage 1, the same seconds of flight in v0.1.1 (left) and v0.2.1 (right).<br>
   0.2 で 8 倍の速さに。1 面の同じ秒数を、左に 0.1.1、右に 0.2.1 で並べています。</sub>
@@ -71,7 +77,7 @@ town, a harbor, a canyon, a sea of clouds, the stratosphere, and into orbit.
 > He runs to the barn, where an old Zero stands, rebuilt far beyond anything its makers imagined.
 
 ### Overview
-- **Platform:** MSX turboR software (4 Mbit (512 KB) ASCII8 MegaROM). The engine assumes the R800.
+- **Platform:** MSX turboR software (8 Mbit (1 MB) ASCII8 MegaROM). The engine assumes the R800.
 - **Genre:** Single-player cockpit-view 3D rail shooter.
 - **Screen:** the top 160 lines are the 3D view in SCREEN 3 (64 × 40 blocks, double-buffered);
   the bottom 52 lines are the cockpit instruments in a bitmap mode, split by a raster interrupt.
@@ -89,9 +95,9 @@ town, a harbor, a canyon, a sea of clouds, the stratosphere, and into orbit.
 - **Manoeuvre prompts** (`ROLL!` `LOOP!` `DIVE!`) with spoken calls.
 - **"AI recognition" name labels.** The Zero's image recognition tags enemies and supplies with sprite
   labels and leader lines. Labels are staggered so no more than three share a line, so they never flicker.
-- **Opening and between-stage scenes are films** timed to their music: key-framed cameras and actors
-  driven by the same 60 Hz clock as the music, so picture and score never drift. People, the kidnappers'
-  jet and tanks are drawn as two-layer magnified sprites so they can be told apart at 64 × 40.
+- **The opening, the six scenes between stages and the ending are films** in SCREEN 3, pre-rendered and played from
+  ROM at 15 pictures a second. Two pictures shifted by half a block alternate every frame, so the eye sees 128 × 80
+  with mixed colors, 16 colors at a time. They run on the same 60 Hz clock as the music, so picture and score never drift.
 - **Music:** MSX-MUSIC (YM2413) with a PSG layer, all original. **Voices** on the turboR internal PCM
   ("Fire!", "Papa, hurry!" …), generated with Flite.
 - **Attract mode** (a cockpit guide, then a demo) after 30 seconds on the title screen, and a hidden settings menu.
@@ -147,7 +153,7 @@ walks through it, one instrument at a time, before the demo.
 - **Target hardware: MSX turboR** (FS-A1ST / FS-A1GT).
 - The turboR system ROM is copyrighted and is **not** included. Development and testing are done in
   [openMSX](https://openmsx.org/) with a machine built from a dumped turboR BIOS.
-- The author has also played it through to the ending on real hardware (FS-A1ST).
+- The author has also played 0.1.x through to the ending on real hardware (FS-A1ST). The films of 0.3 have run on openMSX only.
 - Known issues on real hardware:
   - After explosions or rolls, old blocks sometimes stayed on the 3D view (they cleared when the lock-on frame
     passed over them; this never happens in openMSX). A fix is in, but it has not been confirmed on real hardware yet.
@@ -158,7 +164,7 @@ walks through it, one instrument at a time, before the demo.
 
 ### Download
 The ROM is on the [Releases page](https://github.com/suzuki-black/PapaZeroR/releases/latest). The zip holds
-`PapaZero [ASCII8].rom`, a 512 KB ASCII8 MegaROM image, and the license. It needs an MSX turboR (or openMSX with a
+`PapaZero [ASCII8].rom`, a 1 MB ASCII8 MegaROM image, and the license. It needs an MSX turboR (or openMSX with a
 turboR machine).
 
 ### Building
@@ -172,6 +178,7 @@ make
 This produces `build/PapaZero.rom` and a copy named `build/PapaZero [ASCII8].rom` for WebMSX.
 `make fpsrom` builds a ROM with an FPS counter. If the default `python3` has no Pillow,
 pass the interpreter: `make PYTHON=python3.14`.
+The film data in `data/film/` is already built; `sh tools/film_make.sh <work dir>` makes it again (needs NumPy).
 
 ### Running
 ```bash
@@ -255,7 +262,7 @@ only as the kind of game this aims at; PAPA ZERO is not affiliated with it or it
 > 父は警察を呼ばなかった。納屋へ走る。そこには、作った者の想像をはるかに超えて手を入れた、古い零戦がある。
 
 ### 概要
-- **対応機種:** MSX turboR 用ソフト（4 メガビット（512KB）の ASCII8 メガROM）。R800 を前提に設計しています。
+- **対応機種:** MSX turboR 用ソフト（8 メガビット（1MB）の ASCII8 メガROM）。R800 を前提に設計しています。
 - **ジャンル:** 1 人用・コクピット視点の 3D レールシューター。
 - **画面:** 上 160 ラインが SCREEN 3（64 × 40 ブロック、ダブルバッファ）の 3D、下 52 ラインがビットマップのモードの
   計器盤。走査線割込みで分けています。
@@ -270,8 +277,9 @@ only as the kind of game this aims at; PAPA ZERO is not affiliated with it or it
 - **機動の指示**（`ROLL!` `LOOP!` `DIVE!`）と声。
 - **「AI 画像認識」の名前の札**。零戦の画像認識という体裁で、敵と補給にスプライトの札と引き出し線を付けます。
   札は同じ高さに 3 枚までになるよう上下にずらすので、ちらつきません。
-- **オープニングと面の間の場面は、曲に合わせて動く映像**。カメラと役者のキーフレームを、曲と同じ 60Hz の時計で
-  動かすので、絵と曲はずれません。人物・誘拐の戦闘機・戦車は 2 枚重ねの拡大スプライトで描き、64 × 40 でも見分けがつきます。
+- **オープニング・面の間の 6 つの場面・エンディングは、SCREEN 3 の映像**。前もって描いた絵を ROM から 1 秒 15 枚で流します。
+  半ブロックずらした 2 枚を毎フレーム入れ替えるので、128 × 80 の細かさと、混ざった色に見えます（同時に使うのは 16 色）。
+  曲と同じ 60Hz の時計で動かすので、絵と曲はずれません。
 - **音楽:** MSX-MUSIC（YM2413）に PSG を重ねた、すべてオリジナルの曲。**声**は turboR 内蔵 PCM（「Fire!」「Papa, hurry!」など。Flite で作成）。
 - タイトルで 30 秒待つと計器盤の説明とデモ。隠しの設定メニュー。曲・効果音・声を聴けるサウンドテスト。
 
@@ -325,7 +333,7 @@ only as the kind of game this aims at; PAPA ZERO is not affiliated with it or it
 - **MSX turboR**（FS-A1ST / FS-A1GT）。
 - turboR 本体 ROM は著作物のため**同梱していません**。開発と検証は [openMSX](https://openmsx.org/) で、
   実機の BIOS を吸い出した機種定義を使って行っています。
-- 作者が実機（FS-A1ST）でもエンディングまで遊んでいます。
+- 作者が 0.1.x を実機（FS-A1ST）でもエンディングまで遊んでいます。0.3 の映像は openMSX でだけ確かめました。
 - 実機で分かっている問題:
   - 爆発やロールの後に、3D 画面へ古いブロックが残ることがありました（照準の枠が重なると消えます。openMSX では起きません）。
     対策を入れましたが、実機ではまだ確かめていません。
@@ -335,7 +343,7 @@ only as the kind of game this aims at; PAPA ZERO is not affiliated with it or it
 
 ### ダウンロード
 ROM は [Releases のページ](https://github.com/suzuki-black/PapaZeroR/releases/latest)にあります。zip の中身は
-512KB の ASCII8 メガROM イメージ `PapaZero [ASCII8].rom` とライセンスです。MSX turboR（または turboR の機種を使う openMSX）で動きます。
+1MB の ASCII8 メガROM イメージ `PapaZero [ASCII8].rom` とライセンスです。MSX turboR（または turboR の機種を使う openMSX）で動きます。
 
 ### ビルド
 [SDCC](https://sdcc.sourceforge.net/) と Python 3（Pillow）が必要です。[Flite](http://www.festvox.org/flite/) は声を作り直すときだけ使います（`sh tools/gen_voice.sh`）。
@@ -346,6 +354,7 @@ make
 
 `build/PapaZero.rom` と、WebMSX 用に同じ中身の `build/PapaZero [ASCII8].rom` ができます。`make fpsrom` で FPS 表示付きの ROM を作ります。
 既定の `python3` に Pillow が無いときは、`make PYTHON=python3.14` のように Python を指定してください。
+映像のデータ（`data/film/`）は作ったものが入っています。作り直すときは `sh tools/film_make.sh <作業用のフォルダ>`（NumPy が必要）。
 
 ### 実行
 ```bash
